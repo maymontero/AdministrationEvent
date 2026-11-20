@@ -23,6 +23,8 @@
 @if(!string.IsNullOrEmpty(canvasJson)) {
     ViewData["Invitation"] = Model;
     <partial name="~/Views/Design/Canvas.cshtml" model="System.Text.Json.JsonSerializer.Deserialize<AdministrationEvent.Models.CanvasDocument>(canvasJson, AdministrationEvent.Controllers.DesignController.CanvasJson)" />
+} else if(t.Layout == "wedding-v4") {
+    <partial name="_WeddingV4" model="Model" />
 } else if(t.Layout == "vineyard-archive") {
     <partial name="_VineyardArchive" model="Model" />
 } else if(t.Layout == "beach-continuous") {

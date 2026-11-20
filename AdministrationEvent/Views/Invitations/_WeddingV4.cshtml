@@ -1,0 +1,137 @@
+@model InvitationConfiguration
+@using System.Globalization
+@using System.Linq
+@{
+    Layout = null;
+    var theme = Model.Theme;
+    var culture = new CultureInfo("es-UY");
+    var preview = ViewData["Preview"] != null;
+    var sections = Model.Sections.Where(s => s.Enabled).ToList();
+    var ceremony = sections.FirstOrDefault(s => s.Title.Contains("Ceremonia", StringComparison.OrdinalIgnoreCase));
+    var celebration = sections.FirstOrDefault(s => s.Title.Equals("Celebración", StringComparison.OrdinalIgnoreCase));
+    var dressCode = sections.FirstOrDefault(s => s.Title.Equals("Dress code", StringComparison.OrdinalIgnoreCase));
+    var gifts = sections.FirstOrDefault(s => s.Title.Equals("Regalos", StringComparison.OrdinalIgnoreCase));
+    var remaining = sections.Where(s => s != ceremony && s != celebration && s != dressCode && s != gifts);
+    var date = Model.Date;
+    var dateLabel = date.HasValue ? date.Value.ToString("dd '·' MMMM '·' yyyy", culture) : "";
+    var target = date.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(date.Value, DateTimeKind.Unspecified), TimeZoneInfo.FindSystemTimeZoneById(Model.TimeZone).GetUtcOffset(DateTime.SpecifyKind(date.Value, DateTimeKind.Unspecified))) : (DateTimeOffset?)null;
+    var heading = string.IsNullOrEmpty(theme.HeadingFontUrl) ? theme.HeadingFont : "WeddingV4Heading";
+    var body = string.IsNullOrEmpty(theme.BodyFontUrl) ? theme.BodyFont : "WeddingV4Body";
+    ViewData["MusicControlInHero"] = true;
+    ViewData["CompactMusic"] = true;
+}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="@theme.Background" />
+    <title>@Model.Title</title>
+    <link rel="icon" type="image/svg+xml" href="~/favicon-zd.svg" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/wedding-v4.css" asp-append-version="true" />
+    <script src="~/js/invitation.js" asp-append-version="true" defer></script>
+    <script src="~/js/wedding-v4.js" asp-append-version="true" defer></script>
+    <style>
+    @if(!string.IsNullOrEmpty(theme.HeadingFontUrl)) { <text>@@font-face{font-family:WeddingV4Heading;src:url('@theme.HeadingFontUrl');font-display:swap;}</text> }
+    @if(!string.IsNullOrEmpty(theme.BodyFontUrl)) { <text>@@font-face{font-family:WeddingV4Body;src:url('@theme.BodyFontUrl');font-display:swap;}</text> }
+    </style>
+</head>
+<body class="wedding-v4 @(preview ? "is-preview" : "")" style="--paper:@theme.Background;--ink:@theme.Text;--olive:@theme.Secondary;--terracotta:@theme.Accent;--heading:@heading;--body:@body;">
+@if(preview) {
+    <aside class="preview-banner">Vista previa · @(Model.IsPublished ? "Publicada" : "Borrador")
+    @if(User.IsInRole("Owner")) { <a href="/admin/edit/@Model.Id">Volver a configurar</a> }
+    else { <a href="/mis-invitaciones">Mis invitaciones</a> }
+    </aside>
+}
+@if(!string.IsNullOrEmpty(theme.SpotifyTrackUrl)) {
+    <button class="wedding-music" type="button" data-spotify-toggle hidden aria-pressed="false" aria-label="Reproducir música">
+        <span class="music-hint" data-spotify-label>Tocá para escuchar</span>
+        <span class="music-disc"><partial name="_WeddingV4Icon" model='@("music")' /></span>
+    </button>
+}
+<main id="inicio" class="wedding-page">
+    <header class="wedding-hero">
+        <div class="hero-copy">
+            @if(!string.IsNullOrWhiteSpace(Model.Message)) { <p class="announcement">@Model.Message</p> }
+            <h1><span class="sr-only">@Model.Hosts</span><img class="names-art" src="~/images/zenia-diego/v4/zenia-y-diego.png" asp-append-version="true" width="728" height="1738" alt="" fetchpriority="high" /></h1>
+            @if(date.HasValue) {
+                <p class="wedding-date"><time datetime="@date.Value.ToString("yyyy-MM-dd")">@dateLabel</time></p>
+                <button class="wedding-button calendar-button" type="button" data-add-calendar data-calendar-start="@target.Value.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture)" data-calendar-date="@date.Value.ToString("yyyyMMdd")" data-calendar-confirmed="@Model.HasConfirmedTime.ToString().ToLowerInvariant()" data-calendar-title="Casamiento de @Model.Hosts" data-calendar-location="@(ceremony?.Content.Replace('\n', ' ') ?? "")" data-calendar-id="@Model.Id" hidden><partial name="_WeddingV4Icon" model='@("calendar")' />Agendar</button>
+            }
+            @if(Model.ShowCountdown && date.HasValue) {
+                <div class="wedding-countdown" aria-label="Cuenta regresiva">
+                    <div class="countdown" data-days-only="false" data-date="@date.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" data-zone="@Model.TimeZone" data-confirmed="@Model.HasConfirmedTime.ToString().ToLowerInvariant()" data-target="@target.Value.ToString("o", CultureInfo.InvariantCulture)">
+                        <span><strong data-days>—</strong><span class="sr-only"> días</span><span aria-hidden="true"> d</span></span>
+                        @if(Model.HasConfirmedTime) { <span class="countdown-dot" aria-hidden="true">·</span><span><strong data-hours>—</strong><span class="sr-only"> horas</span><span aria-hidden="true"> h</span></span><span class="countdown-dot" aria-hidden="true">·</span><span><strong data-minutes>—</strong><span class="sr-only"> minutos</span><span aria-hidden="true"> m</span></span> }
+                    </div>
+                    <p class="countdown-caption" data-countdown-caption></p>
+                    <noscript>Nos encontramos el @dateLabel.</noscript>
+                </div>
+            }
+        </div>
+        @if(!string.IsNullOrEmpty(Model.CoverImageUrl)) { <img class="winery-art" src="@Model.CoverImageUrl" alt="Ilustración en acuarela de Bodega Spinoglio" width="1170" height="2100" fetchpriority="high" /> }
+    </header>
+
+    @if(ceremony != null) {
+        <section class="wedding-ceremony striped-section" aria-labelledby="ceremony-title">
+            @if(!string.IsNullOrEmpty(ceremony.ImageUrl)) { <div class="holy-family-art"><img src="@ceremony.ImageUrl" alt="Ilustración de la Sagrada Familia" width="592" height="888" loading="lazy" /></div> }
+            <h2 id="ceremony-title" style="@(ceremony.TitleFontSize.HasValue ? $"font-size:{ceremony.TitleFontSize}px" : null)">@ceremony.Title</h2>
+            <p class="ceremony-information">@ceremony.Content</p>
+            @if(!string.IsNullOrEmpty(ceremony.LinkUrl)) { <a class="wedding-button" href="@ceremony.LinkUrl" target="_blank" rel="noopener noreferrer"><partial name="_WeddingV4Icon" model='@("location")' />@ceremony.LinkLabel</a> }
+            @if(date.HasValue && Model.HasConfirmedTime) { <div class="ceremony-time"><span class="little-star" aria-hidden="true">✦</span><p>@date.Value.ToString("HH:mm") hs.</p><span class="small-label">Puntual</span></div> }
+        </section>
+    }
+
+    @if(celebration != null) {
+        <section class="wedding-celebration" aria-labelledby="celebration-title">
+            <div class="celebration-paper">
+                <h2 id="celebration-title" style="@(celebration.TitleFontSize.HasValue ? $"font-size:{celebration.TitleFontSize}px" : null)">@celebration.Title</h2>
+                @if(!string.IsNullOrEmpty(celebration.ImageUrl)) { <img class="dancing-art" src="@celebration.ImageUrl" width="657" height="418" alt="Amigos y novios brindando y bailando" loading="lazy" /> }
+                @{
+                    var celebrationText = celebration.Content.Replace(", Montevideo", ",\nMontevideo");
+                    var celebrationParts = System.Text.RegularExpressions.Regex.Split(celebrationText, @"(Bodega Spinoglio\.?)");
+                }
+                <p class="celebration-information">@foreach(var part in celebrationParts) { if(part == "Bodega Spinoglio" || part == "Bodega Spinoglio.") { <strong>@part</strong> } else { @part } }</p>
+                @if(!string.IsNullOrEmpty(celebration.LinkUrl)) { <a class="wedding-button" href="@celebration.LinkUrl" target="_blank" rel="noopener noreferrer"><partial name="_WeddingV4Icon" model='@("location")' />@celebration.LinkLabel</a> }
+                @if(dressCode != null) { <div class="dress-code"><span class="little-star" aria-hidden="true">✦</span><h3 class="small-label">@dressCode.Title</h3><p>@dressCode.Content</p></div> }
+            </div>
+        </section>
+    } else if(dressCode != null) { <section class="wedding-extra"><h2>@dressCode.Title</h2><p>@dressCode.Content</p></section> }
+
+    @if(gifts != null) {
+        <section class="wedding-gifts" aria-labelledby="gifts-title">
+            @if(!string.IsNullOrEmpty(gifts.ImageUrl)) { <img class="dogs-art" src="@gifts.ImageUrl" width="682" height="484" alt="Las perritas de la pareja con un regalo" loading="lazy" /> }
+            <h2 id="gifts-title" style="@(gifts.TitleFontSize.HasValue ? $"font-size:{gifts.TitleFontSize}px" : null)">@gifts.Title</h2>
+            <div class="bank-details" data-bank-details>
+                @foreach(var paragraph in gifts.Content.Split("\n\n", StringSplitOptions.RemoveEmptyEntries)) {
+                    var lines = paragraph.Split('\n');
+                    <p><strong>@lines[0]</strong>@foreach(var line in lines.Skip(1)) { <br />@line }</p>
+                }
+            </div>
+            <button class="wedding-button" type="button" data-copy-bank hidden><partial name="_WeddingV4Icon" model='@("copy")' /><span data-copy-label>Copiar datos</span></button>
+            <p class="copy-status" role="status" aria-live="polite" data-copy-status></p>
+            <textarea class="bank-copy-fallback" aria-label="Datos para copiar" readonly hidden data-bank-fallback>@gifts.Content</textarea>
+            @if(!string.IsNullOrEmpty(gifts.LinkUrl)) { <a class="wedding-button" href="@gifts.LinkUrl" target="_blank" rel="noopener noreferrer">@gifts.LinkLabel</a> }
+        </section>
+    }
+
+    @foreach(var block in remaining) {
+        <section class="wedding-extra"><h2>@block.Title</h2>@if(!string.IsNullOrEmpty(block.ImageUrl)) { <img src="@block.ImageUrl" alt="" loading="lazy" /> }<p>@block.Content</p>@if(!string.IsNullOrEmpty(block.LinkUrl)) { <a class="wedding-button" href="@block.LinkUrl" target="_blank" rel="noopener noreferrer">@block.LinkLabel</a> }</section>
+    }
+
+    @if(Model.RsvpEnabled) {
+        <div class="wedding-rsvp striped-section"><partial name="_Rsvp" model="Model" view-data='@(new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["RsvpHeading"] = "Contamos contigo", ["RsvpIntro"] = "Dejanos tu respuesta para preparar cada detalle." })' /></div>
+    }
+    <partial name="_SpotifyMusic" model="Model" />
+    <footer class="wedding-footer">
+        <p class="sr-only">@Model.Hosts</p>
+        <div class="footer-signature" aria-hidden="true">
+            <svg viewBox="0 0 728 704"><defs><clipPath id="footer-zenia-clip"><rect width="728" height="540" /></clipPath></defs><image href="/images/zenia-diego/v4/zenia-y-diego.png" width="728" height="1738" clip-path="url(#footer-zenia-clip)" /></svg>
+            <svg class="signature-amp" viewBox="230 540 280 515"><defs><clipPath id="footer-amp-clip"><rect x="230" y="540" width="280" height="515" /></clipPath></defs><image href="/images/zenia-diego/v4/zenia-y-diego.png" width="728" height="1738" clip-path="url(#footer-amp-clip)" /></svg>
+            <svg viewBox="0 1046 728 704"><defs><clipPath id="footer-diego-clip"><rect y="1060" width="728" height="678" /></clipPath></defs><image href="/images/zenia-diego/v4/zenia-y-diego.png" width="728" height="1738" clip-path="url(#footer-diego-clip)" /></svg>
+        </div>
+        @if(date.HasValue) { <p class="wedding-date">@dateLabel</p> }
+    </footer>
+</main>
+</body>
+</html>

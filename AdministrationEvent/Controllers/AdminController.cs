@@ -77,6 +77,13 @@ namespace AdministrationEvent.Controllers
             TempData["Success"] = "Invitación eliminada.";
             return RedirectToAction(nameof(Index));
         }
+        [HttpGet("new-wedding-v4")]
+        public IActionResult CreateWeddingV4() {
+            var invitation = WeddingInvitationV4.Create();
+            invitation.Theme.SpotifyTrackUrl = store.Find(WeddingInvitationV4.SourceId)?.Theme.SpotifyTrackUrl ?? "";
+            ViewData["New"] = true;
+            return View("Edit", new InvitationEditor { Id = invitation.Id, ConfigurationJson = JsonSerializer.Serialize(invitation, InvitationStore.JsonOptions) });
+        }
         [HttpGet("new-beach")]
         public IActionResult CreateBeach() {
             var invitation = BeachInvitation.Create();

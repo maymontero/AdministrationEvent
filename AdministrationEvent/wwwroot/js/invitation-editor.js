@@ -34,6 +34,7 @@
     input.addEventListener('change', () => set(config, input.dataset.field, input.type === 'checkbox' ? input.checked : (input.type === 'datetime-local' ? (input.value || null) : input.value)));
   });
   const renderLayoutStatus = () => {
+    if (config.Theme.Layout === 'wedding-v4') { layoutStatus.innerHTML = '<strong>Zenia &amp; Diego · Diseño V4</strong><p>La propuesta de la diseñadora, con acuarelas y rayas amarillas. Podés editar textos, enlaces, colores y música.</p>'; return; }
     if (config.Theme.Layout === 'custom') { layoutStatus.innerHTML = '<strong>Vista libre</strong><p>Esta invitación se arma solamente con tus bloques, colores, fuentes e imágenes.</p>'; return; }
     layoutStatus.innerHTML = `<strong>Diseño histórico preservado</strong><p>Esta tarjeta conserva su composición original para no cambiar lo ya aprobado.</p><button type="button" class="quiet-button" data-switch-custom>Pasarla a vista libre</button>`;
     layoutStatus.querySelector('[data-switch-custom]').addEventListener('click', () => { config.Theme.Layout = 'custom'; renderLayoutStatus(); });

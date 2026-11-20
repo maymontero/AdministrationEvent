@@ -17,6 +17,24 @@ namespace AdministrationEvent
         {
             using (var host = CreateApplicationHostBuilder(args).Build())
             {
+                if (args.Contains("--create-wedding-v4"))
+                {
+                    using (var scope = host.Services.CreateScope())
+                    {
+                        var store = scope.ServiceProvider.GetRequiredService<Services.InvitationStore>();
+                        var invitations = store.All();
+                        var invitation = invitations.FirstOrDefault(x => x.Slug == Services.WeddingInvitationV4.Slug);
+                        if (invitation == null)
+                        {
+                            invitation = Services.WeddingInvitationV4.Create();
+                            invitation.Theme.SpotifyTrackUrl = invitations.FirstOrDefault(x => x.Id == Services.WeddingInvitationV4.SourceId)?.Theme.SpotifyTrackUrl ?? "";
+                            var error = store.Save(invitation);
+                            if (error != null) throw new InvalidOperationException(error);
+                        }
+                        Console.WriteLine("Diseño V4 disponible en /admin/preview/" + invitation.Id);
+                    }
+                    return;
+                }
                 if (args.Contains("--create-beach"))
                 {
                     using (var scope = host.Services.CreateScope())

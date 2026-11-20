@@ -1,18 +1,34 @@
 @model InvitationConfiguration
-@{ var preview = ViewData["Preview"] != null; var form = ViewData["RsvpForm"] as RsvpForm ?? new RsvpForm(); }
+@{
+    var preview = ViewData["Preview"] != null;
+    var form = ViewData["RsvpForm"] as RsvpForm ?? new RsvpForm();
+    var weddingV4 = Model.Theme.Layout == "wedding-v4";
+    var combinedMessage = string.IsNullOrWhiteSpace(form.SongRequest) ? form.Notes
+        : string.IsNullOrWhiteSpace(form.Notes) ? form.SongRequest : form.Notes + "\n" + form.SongRequest;
+}
 <section class="rsvp-section" id="asistencia">
-<div class="rsvp-intro"><h2>Contamos con vos</h2><p>Nos encantará compartir este día con vos.<br />Dejanos tu respuesta para preparar cada detalle.</p></div>
+<div class="rsvp-intro"><h2>@(ViewData["RsvpHeading"] as string ?? "Contamos con vos")</h2>@if(ViewData["RsvpIntro"] is string intro) { <p>@intro</p> } else { <p>Nos encantará compartir este día con vos.<br />Dejanos tu respuesta para preparar cada detalle.</p> }</div>
 @if(TempData["RsvpSuccess"] != null) { <p class="rsvp-success" role="status">@TempData["RsvpSuccess"]</p> }
 
 <form class="rsvp-form" method="post" action="@(preview ? "/admin/preview/" + Model.Id : (ViewData["PublicPath"] as string ?? "/" + Model.Slug))/asistencia">
 @Html.AntiForgeryToken()
 @if(!ViewData.ModelState.IsValid) { <div asp-validation-summary="All" class="errors" role="alert"></div> }
 <div class="form-field"><label for="guest-name">Nombre y apellido de quien responde</label><input id="guest-name" name="Name" value="@form.Name" required maxlength="120" autocomplete="name" /></div>
-<div class="form-field"><label for="guest-attending">¿Nos acompañás?</label><select id="guest-attending" name="Attending" required><option value="">Elegí tu respuesta</option><option value="true" selected="@(form.Attending == true)">Sí, voy a estar</option><option value="false" selected="@(form.Attending == false)">Esta vez no podré asistir</option></select></div>
-<div class="form-field" data-guest-count><label for="guest-count">¿Cuántas personas asistirán en total?</label><select id="guest-count" name="GuestCount" required aria-describedby="guest-count-help"><option value="">Elegí la cantidad total</option>@for(var count = 1; count <= 10; count++) { <option value="@count" selected="@(form.GuestCount == count)">@count @(count == 1 ? "persona (solo yo)" : "personas en total")</option> }</select><small id="guest-count-help">Incluite a vos y a tus acompañantes. Respetá los lugares de tu invitación.</small></div>
+<div class="form-field"><label for="guest-attending">¿Nos acompañás?</label><select id="guest-attending" name="Attending" required><option value="">Elegí tu respuesta</option><option value="true" selected="@(form.Attending == true)">Sí, voy a estar</option><option value="false" selected="@(form.Attending == false)">@(weddingV4 ? "No podré asistir" : "Esta vez no podré asistir")</option></select></div>
+<div class="form-field" data-guest-count><label for="guest-count">¿Cuántas personas asistirán en total?</label>
+@if(weddingV4) {
+    <input id="guest-count" name="GuestCount" type="number" inputmode="numeric" min="1" max="10" step="1" value="@form.GuestCount" placeholder="Cantidad total de personas" required aria-describedby="guest-count-help" />
+} else {
+    <select id="guest-count" name="GuestCount" required aria-describedby="guest-count-help"><option value="">Elegí la cantidad total</option>@for(var count = 1; count <= 10; count++) { <option value="@count" selected="@(form.GuestCount == count)">@count @(count == 1 ? "persona (solo yo)" : "personas en total")</option> }</select>
+}
+<small id="guest-count-help">Incluite a vos y a tus acompañantes. Respetá los lugares de tu invitación.</small></div>
 <div class="form-field"><label for="guest-contact">Email o teléfono <span>(opcional)</span></label><input id="guest-contact" name="Contact" value="@form.Contact" maxlength="200" /></div>
 <div class="form-field full"><label for="guest-dietary">¿Tenés alguna restricción alimentaria? <span>(opcional)</span></label><textarea id="guest-dietary" name="DietaryRestrictions" rows="2" maxlength="500" placeholder="Alergias, celiaquía, alimentación vegetariana u otras necesidades">@form.DietaryRestrictions</textarea></div>
-<div class="form-field full"><label for="guest-song">¿Qué canción no puede faltar? <span>(opcional)</span></label><input id="guest-song" name="SongRequest" value="@form.SongRequest" maxlength="200" placeholder="Nombre de la canción y artista" /></div>
-<div class="form-field full"><label for="guest-notes">Un mensaje para nosotros <span>(opcional)</span></label><textarea id="guest-notes" name="Notes" rows="3" maxlength="500">@form.Notes</textarea></div>
+@if(weddingV4) {
+    <div class="form-field full"><label for="guest-notes">Un mensaje para nosotros o una canción que no puede faltar <span>(opcional)</span></label><textarea id="guest-notes" name="Notes" rows="3" maxlength="500">@combinedMessage</textarea></div>
+} else {
+    <div class="form-field full"><label for="guest-song">¿Qué canción no puede faltar? <span>(opcional)</span></label><input id="guest-song" name="SongRequest" value="@form.SongRequest" maxlength="200" placeholder="Nombre de la canción y artista" /></div>
+    <div class="form-field full"><label for="guest-notes">Un mensaje para nosotros <span>(opcional)</span></label><textarea id="guest-notes" name="Notes" rows="3" maxlength="500">@form.Notes</textarea></div>
+}
 <div class="form-field full"><button class="button" type="submit">Enviar mi respuesta <span aria-hidden="true">→</span></button><small>Tu respuesta solo será visible para quienes organizan el evento.</small></div>
 </form></section>

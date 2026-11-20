@@ -156,3 +156,13 @@ Antes de usar esta versión en producción, aplicar `dotnet ef database update` 
 El plano se habilita por invitación con «Habilitar plano de mesas». Las nuevas invitaciones lo tienen desactivado; las que ya tenían mesas o distribución lo conservan habilitado. Desactivarlo oculta y bloquea el plano sin borrar los datos.
 
 El editor visual tiene borrador y diseño aplicado separados. En Cuentas, Owner puede habilitar expresamente «Permitir editar diseño (sin publicar)» para una invitación; las otras cuentas mantienen acceso de lectura hasta que se les concede ese permiso. Aplicar el diseño final sigue siendo exclusivo de Owner. Más detalles en `docs/editor-visual.md` y `docs/plano-de-mesas.md`.
+
+### Zenia & Diego · Diseño V4 de la diseñadora
+
+El diseño `wedding-v4` reproduce la propuesta de noviembre de 2026 con fondo `#FBF7EA`, el lettering original, acuarelas y rayas amarillas. Desde el panel, **Crear invitación Zenia & Diego · Diseño V4** abre una configuración nueva sin guardar ni modificar las invitaciones anteriores. También se puede crear el borrador local con `dotnet run -- --create-wedding-v4`; si su enlace ya existe, devuelve la vista previa sin sobrescribirlo.
+
+Incluye descarga de calendario `.ics` con la zona horaria del evento, cuenta regresiva, enlaces a los mapas, copia de datos bancarios y el formulario habitual de asistencia. El control musical aparece cuando se configura `Theme.SpotifyTrackUrl`. Los datos, enlaces y visibilidad siguen siendo editables; los títulos «Ceremonia religiosa», «Celebración», «Dress code» y «Regalos» identifican sus composiciones dentro de esta plantilla. Los bloques adicionales se muestran antes de la confirmación. No requiere migraciones ni publica automáticamente la invitación.
+
+Los recursos originales de la diseñadora están en `wwwroot/images/zenia-diego/v4/`; las variantes de Save the Date quedan disponibles en esa colección para continuar ese diseño más adelante.
+
+La V4 hereda la música desde el ID de la invitación original, por lo que cambiar su enlace no rompe la asociación. Su formulario permite escribir la cantidad de asistentes y reúne mensaje y canción en un único campo opcional, guardado como mensaje de la respuesta. Los formularios históricos conservan sus campos anteriores.
