@@ -24,8 +24,8 @@ namespace AdministrationEvent.Services
             {
                 Layout = "wedding-v4", Background = "#FBF7EA", Text = "#4C5732",
                 Secondary = "#4C5732", Accent = "#BF704B", Highlight = "#F3D970",
-                HeadingFont = "Cormorant Garamond, Georgia, serif",
-                BodyFont = "Jost, Arial, sans-serif", FontSize = 16, ContentWidth = 780
+                HeadingFont = "Gloock, Georgia, serif",
+                BodyFont = "'Source Sans 3', Arial, sans-serif", FontSize = 16, ContentWidth = 780
             },
             Sections = new System.Collections.Generic.List<InvitationSection>
             {

@@ -31,6 +31,31 @@
     });
   }
 
+  const accountFallback = document.querySelector('[data-account-copy-fallback]');
+  const copyStatus = document.querySelector('[data-copy-status]');
+  document.querySelectorAll('[data-copy-account]').forEach(button => {
+    const number = button.dataset.copyAccount;
+    if (!/^[0-9]+$/.test(number)) return;
+    let resetTimer;
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(number);
+        button.dataset.copied = 'true';
+        copyStatus.textContent = 'Número de cuenta copiado.';
+        accountFallback.hidden = true;
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(() => { delete button.dataset.copied; }, 2000);
+      } catch {
+        accountFallback.value = number;
+        accountFallback.hidden = false;
+        accountFallback.focus();
+        accountFallback.select();
+        copyStatus.textContent = 'Seleccioná y copiá este número de cuenta.';
+      }
+    });
+  });
+
   const copy = document.querySelector('[data-copy-bank]');
   const fallback = document.querySelector('[data-bank-fallback]');
   if (copy && fallback) {
@@ -43,6 +68,7 @@
         label.textContent = 'Datos copiados';
         status.textContent = 'Los datos bancarios se copiaron.';
         fallback.hidden = true;
+        if (accountFallback) accountFallback.hidden = true;
       } catch {
         fallback.hidden = false;
         fallback.focus(); fallback.select();

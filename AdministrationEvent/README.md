@@ -165,4 +165,6 @@ Incluye descarga de calendario `.ics` con la zona horaria del evento, cuenta reg
 
 Los recursos originales de la diseñadora están en `wwwroot/images/zenia-diego/v4/`; las variantes de Save the Date quedan disponibles en esa colección para continuar ese diseño más adelante.
 
+La tipografía sigue la referencia «Invitación web — V4-2»: Gloock Regular para títulos, hora y cuenta regresiva; Source Sans 3 para textos, fecha, botones y formulario. Ambas fuentes se sirven localmente desde `wwwroot/fonts/` con sus licencias OFL. La plantilla también reemplaza las familias anteriores de los borradores V4 existentes, sin requerir volver a crearlos; las fuentes personalizadas siguen siendo configurables.
+
 La V4 hereda la música desde el ID de la invitación original, por lo que cambiar su enlace no rompe la asociación. Su formulario permite escribir la cantidad de asistentes y reúne mensaje y canción en un único campo opcional, guardado como mensaje de la respuesta. Los formularios históricos conservan sus campos anteriores.

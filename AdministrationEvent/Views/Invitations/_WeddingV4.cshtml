@@ -13,10 +13,15 @@
     var gifts = sections.FirstOrDefault(s => s.Title.Equals("Regalos", StringComparison.OrdinalIgnoreCase));
     var remaining = sections.Where(s => s != ceremony && s != celebration && s != dressCode && s != gifts);
     var date = Model.Date;
-    var dateLabel = date.HasValue ? date.Value.ToString("dd '·' MMMM '·' yyyy", culture) : "";
+    var dateLabel = date.HasValue ? date.Value.ToString("dd '.' MMMM '.' yyyy", culture) : "";
     var target = date.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(date.Value, DateTimeKind.Unspecified), TimeZoneInfo.FindSystemTimeZoneById(Model.TimeZone).GetUtcOffset(DateTime.SpecifyKind(date.Value, DateTimeKind.Unspecified))) : (DateTimeOffset?)null;
-    var heading = string.IsNullOrEmpty(theme.HeadingFontUrl) ? theme.HeadingFont : "WeddingV4Heading";
-    var body = string.IsNullOrEmpty(theme.BodyFontUrl) ? theme.BodyFont : "WeddingV4Body";
+    // Existing V4 drafts still contain the previous preset's font names.
+    var headingFont = string.IsNullOrEmpty(theme.HeadingFont) || theme.HeadingFont == "Cormorant Garamond, Georgia, serif"
+        ? "Gloock, Georgia, serif" : theme.HeadingFont;
+    var bodyFont = string.IsNullOrEmpty(theme.BodyFont) || theme.BodyFont == "Jost, Arial, sans-serif"
+        ? "'Source Sans 3', Arial, sans-serif" : theme.BodyFont;
+    var heading = string.IsNullOrEmpty(theme.HeadingFontUrl) ? headingFont : "WeddingV4Heading";
+    var body = string.IsNullOrEmpty(theme.BodyFontUrl) ? bodyFont : "WeddingV4Body";
     ViewData["MusicControlInHero"] = true;
     ViewData["CompactMusic"] = true;
 }
@@ -62,7 +67,7 @@
                 <div class="wedding-countdown" aria-label="Cuenta regresiva">
                     <div class="countdown" data-days-only="false" data-date="@date.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" data-zone="@Model.TimeZone" data-confirmed="@Model.HasConfirmedTime.ToString().ToLowerInvariant()" data-target="@target.Value.ToString("o", CultureInfo.InvariantCulture)">
                         <span><strong data-days>—</strong><span class="sr-only"> días</span><span aria-hidden="true"> d</span></span>
-                        @if(Model.HasConfirmedTime) { <span class="countdown-dot" aria-hidden="true">·</span><span><strong data-hours>—</strong><span class="sr-only"> horas</span><span aria-hidden="true"> h</span></span><span class="countdown-dot" aria-hidden="true">·</span><span><strong data-minutes>—</strong><span class="sr-only"> minutos</span><span aria-hidden="true"> m</span></span> }
+                        @if(Model.HasConfirmedTime) { <span class="countdown-dot" aria-hidden="true">.</span><span><strong data-hours>—</strong><span class="sr-only"> horas</span><span aria-hidden="true"> h</span></span><span class="countdown-dot" aria-hidden="true">.</span><span><strong data-minutes>—</strong><span class="sr-only"> minutos</span><span aria-hidden="true"> m</span></span> }
                     </div>
                     <p class="countdown-caption" data-countdown-caption></p>
                     <noscript>Nos encontramos el @dateLabel.</noscript>
@@ -74,11 +79,16 @@
 
     @if(ceremony != null) {
         <section class="wedding-ceremony striped-section" aria-labelledby="ceremony-title">
-            @if(!string.IsNullOrEmpty(ceremony.ImageUrl)) { <div class="holy-family-art"><img src="@ceremony.ImageUrl" alt="Ilustración de la Sagrada Familia" width="592" height="888" loading="lazy" /></div> }
+            @if(!string.IsNullOrEmpty(ceremony.ImageUrl)) { <div class="holy-family-art"><img src="@ceremony.ImageUrl" asp-append-version="true" alt="Ilustración de la Sagrada Familia" width="1263" height="1246" loading="lazy" /></div> }
             <h2 id="ceremony-title" style="@(ceremony.TitleFontSize.HasValue ? $"font-size:{ceremony.TitleFontSize}px" : null)">@ceremony.Title</h2>
             <p class="ceremony-information">@ceremony.Content</p>
             @if(!string.IsNullOrEmpty(ceremony.LinkUrl)) { <a class="wedding-button" href="@ceremony.LinkUrl" target="_blank" rel="noopener noreferrer"><partial name="_WeddingV4Icon" model='@("location")' />@ceremony.LinkLabel</a> }
-            @if(date.HasValue && Model.HasConfirmedTime) { <div class="ceremony-time"><span class="little-star" aria-hidden="true">✦</span><p>@date.Value.ToString("HH:mm") hs.</p><span class="small-label">Puntual</span></div> }
+            @if(date.HasValue && Model.HasConfirmedTime) {
+                // The PDF uses lowercase "oo" for minutes at the full hour.
+                // Keep the actual numeric time for assistive technology and calendars.
+                var minutesLabel = date.Value.Minute == 0 ? "oo" : date.Value.ToString("mm");
+                <div class="ceremony-time"><span class="little-star" aria-hidden="true">✦</span><p><time datetime="@date.Value.ToString("HH:mm")" aria-label="@date.Value.ToString("HH:mm") horas">@date.Value.ToString("HH"):@minutesLabel hs.</time></p><span class="small-label">Puntual</span></div>
+            }
         </section>
     }
 
@@ -105,11 +115,19 @@
             <div class="bank-details" data-bank-details>
                 @foreach(var paragraph in gifts.Content.Split("\n\n", StringSplitOptions.RemoveEmptyEntries)) {
                     var lines = paragraph.Split('\n');
-                    <p><strong>@lines[0]</strong>@foreach(var line in lines.Skip(1)) { <br />@line }</p>
+                    <p><strong>@lines[0]</strong>@foreach(var line in lines.Skip(1)) {
+                        var account = System.Text.RegularExpressions.Regex.Match(line, @"^\s*Cuenta:\s*([0-9][0-9 .-]*)\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                        <br />
+                        if(account.Success) {
+                            var accountNumber = System.Text.RegularExpressions.Regex.Replace(account.Groups[1].Value, @"[^0-9]", "");
+                            <span class="bank-account-line"><span>@line</span><button class="bank-account-copy" type="button" data-copy-account="@accountNumber" aria-label="Copiar número de cuenta: @lines[0].Trim().TrimEnd(':')" title="Copiar solo el número de cuenta" hidden><partial name="_WeddingV4Icon" model='@("copy")' /></button></span>
+                        } else { @line }
+                    }</p>
                 }
             </div>
             <button class="wedding-button" type="button" data-copy-bank hidden><partial name="_WeddingV4Icon" model='@("copy")' /><span data-copy-label>Copiar datos</span></button>
             <p class="copy-status" role="status" aria-live="polite" data-copy-status></p>
+            <input class="bank-account-fallback" type="text" aria-label="Número de cuenta para copiar" readonly hidden data-account-copy-fallback />
             <textarea class="bank-copy-fallback" aria-label="Datos para copiar" readonly hidden data-bank-fallback>@gifts.Content</textarea>
             @if(!string.IsNullOrEmpty(gifts.LinkUrl)) { <a class="wedding-button" href="@gifts.LinkUrl" target="_blank" rel="noopener noreferrer">@gifts.LinkLabel</a> }
         </section>
