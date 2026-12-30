@@ -47,7 +47,7 @@ namespace AdministrationEvent.Services
                 new InvitationSection
                 {
                     Title = "Regalos", DisplayMode = "art-above", ImageUrl = "/images/zenia-diego/v4/perras-con-regalo.png",
-                    Content = "Banco Santander · Cuenta en USD\nTitular: {Titular}\n\nDesde Santander\n7003513658\nSucursal 19 - Carrasco\n\nDesde otros bancos\n0019007003513658"
+                    Content = "Banco Santander · Cuenta en USD\nTitular: Zenia Zaballa\n\nDesde Santander\n7003513658\nSucursal 19 - Carrasco\n\nDesde otros bancos\n0019007003513658"
                 }
             }
         };

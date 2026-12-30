@@ -20,7 +20,10 @@ html{scroll-behavior:smooth;scroll-padding-top:24px}
 .preview-banner a{margin-left:12px;text-decoration:underline}
 .wedding-music{position:absolute;z-index:10;top:16px;right:max(16px,calc((100vw - 640px)/2 + 16px));display:flex;align-items:center;gap:9px;padding:0;border:0;background:transparent;color:var(--olive)}
 .is-preview .wedding-music{top:58px}
-.music-disc{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--paper);background:var(--terracotta);box-shadow:0 2px 8px #4c573222}
+.music-disc{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--paper);background:var(--terracotta);box-shadow:0 2px 8px #4c573222}
+.music-needs-play:not(:disabled) .music-disc::after{content:"";position:absolute;inset:-5px;border:1px solid var(--terracotta);border-radius:50%;pointer-events:none;opacity:0}
+@keyframes music-invitation-pulse{0%{opacity:0;transform:scale(.94)}20%{opacity:.45}100%{opacity:0;transform:scale(1.28)}}
+@media(prefers-reduced-motion:no-preference){.music-needs-play:not(:disabled) .music-disc::after{animation:music-invitation-pulse 1.6s ease-out 3}}
 .music-disc .wedding-icon{width:23px;height:23px}
 .music-pause{display:none}
 .wedding-music[aria-pressed=true] .music-note{display:none}
@@ -115,6 +118,8 @@ html{scroll-behavior:smooth;scroll-padding-top:24px}
 .footer-signature{display:flex;align-items:flex-start;justify-content:center;gap:3px;width:173px;height:70px;margin:0 auto 27px}
 .footer-signature svg{display:block;flex-shrink:0;width:70px;height:68px;overflow:hidden}
 .footer-signature .signature-amp{width:27px;height:51px;margin-top:2px}
+@keyframes wedding-reveal{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){.wedding-v4 .reveal-pending{opacity:0;transform:translateY(8px)}.wedding-v4 .reveal-entering{animation:wedding-reveal .65s cubic-bezier(.22,.61,.36,1) both}}
 @media(min-width:550px){.hero-copy{padding-top:125px}.wedding-hero h1{margin-top:40px;margin-bottom:35px}.announcement{font-size:1.2rem}.wedding-date{font-size:1rem}.wedding-v4 .wedding-button{font-size:1.1rem;min-height:48px;padding:12px 28px}.wedding-ceremony{padding-top:90px;padding-bottom:120px}.holy-family-art{width:272px;margin-bottom:42px}.ceremony-information,.bank-details{font-size:1.2rem}.celebration-information{font-size:min(1.2rem,6cqw)}.celebration-paper{padding:55px 35px 42px}.wedding-celebration{padding-bottom:95px}.wedding-gifts{padding-block:80px}.wedding-rsvp{padding:80px 30px}.rsvp-section{padding:44px 36px}.rsvp-intro p{font-size:1.2rem}.rsvp-form{gap:20px}.wedding-footer{padding-bottom:60px}}
 @media(max-width:359px){.hero-copy{padding-top:95px}.wedding-v4 h2{font-size:clamp(1.5rem,8.205vw,1.842rem)}.wedding-countdown{margin-top:24px}.wedding-ceremony{padding-inline:12px}.celebration-paper{padding-inline:16px}.wedding-celebration,.wedding-rsvp{padding-inline:14px}.rsvp-section{padding-inline:18px}.music-hint{max-width:175px}.wedding-date{letter-spacing:.1em}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.wedding-button{transition:none}}
