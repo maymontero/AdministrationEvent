@@ -75,34 +75,4 @@
     updateDietaryDetails();
   }
 
-  // Reveal a few decorative elements once; keep backgrounds and form controls still.
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  if (!reducedMotion.matches && 'IntersectionObserver' in window) {
-    const elements = document.querySelectorAll([
-      '.holy-family-art', '#ceremony-title', '#celebration-title', '.dancing-art',
-      '.dress-code', '.dogs-art', '#gifts-title', '.rsvp-intro', '.footer-signature'
-    ].join(','));
-    const observer = new IntersectionObserver(entries => {
-      entries.forEach(({ target, isIntersecting }) => {
-        if (!isIntersecting) return;
-        target.classList.remove('reveal-pending');
-        target.classList.add('reveal-entering');
-        target.addEventListener('animationend', () => target.classList.remove('reveal-entering'), { once: true });
-        observer.unobserve(target);
-      });
-    }, { rootMargin: '0px 0px -20px 0px', threshold: 0 });
-
-    elements.forEach(element => {
-      // Preserve content already on screen, including restored scroll positions.
-      if (element.getBoundingClientRect().top < window.innerHeight) return;
-      element.classList.add('reveal-pending');
-      observer.observe(element);
-    });
-    reducedMotion.addEventListener('change', event => {
-      if (!event.matches) return;
-      observer.disconnect();
-      elements.forEach(element => element.classList.remove('reveal-pending', 'reveal-entering'));
-    });
-  }
-
 })();

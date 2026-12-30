@@ -305,6 +305,12 @@ class DatabaseChecks
         Check(controller.Respond(invitation.Slug, missingDietaryDetails) is ViewResult && db.GuestResponses.Count() == initial + 2 && ReferenceEquals(controller.ViewData["RsvpForm"], missingDietaryDetails), "Formulario: error conserva selección, canción y mensaje sin guardar respuesta incompleta");
         controller.ModelState.Clear();
         Check(controller.PreviewResponse(invitation.Id, new RsvpForm { Name = "Prueba sin guardar", Attending = true, GuestCount = 1 }) is RedirectResult && db.GuestResponses.CountAsync().Result == initial + 2, "Vista previa no guarda respuestas");
+        var previousLayout = invitation.Theme.Layout;
+        invitation.Theme.Layout = "wedding-v4"; Check(store.Save(invitation) == null, "Preparar formulario V4");
+        Check(controller.PreviewResponse(invitation.Id, new RsvpForm { Name = "Elección pendiente", Attending = true, GuestCount = 1 }) is ViewResult && controller.ModelState.ContainsKey(nameof(RsvpForm.HasDietaryRestrictions)) && db.GuestResponses.Count() == initial + 2, "Formulario V4: elegir Sí o No antes de enviar");
+        controller.ModelState.Clear();
+        Check(controller.PreviewResponse(invitation.Id, new RsvpForm { Name = "Sin restricciones", Attending = true, GuestCount = 1, HasDietaryRestrictions = false }) is RedirectResult, "Formulario V4: No no requiere detalles");
+        invitation.Theme.Layout = previousLayout; Check(store.Save(invitation) == null, "Restaurar diseño de prueba");
         invitation.IsPublished = false; Check(store.Save(invitation) == null, "Preparar borrador");
         Check(controller.Respond(invitation.Slug, new RsvpForm { Name = "No debe guardarse", Attending = true }) is NotFoundResult, "Borrador no admite respuestas públicas");
         invitation.IsPublished = true; invitation.RsvpEnabled = false; Check(store.Save(invitation) == null, "Desactivar formulario");

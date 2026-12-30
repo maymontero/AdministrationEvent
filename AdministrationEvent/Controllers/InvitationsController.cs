@@ -91,6 +91,8 @@ namespace AdministrationEvent.Controllers
             if (string.IsNullOrWhiteSpace(form.Name)) ModelState.AddModelError("Name", "Ingresá tu nombre.");
             if (form.Attending == true && (!form.GuestCount.HasValue || form.GuestCount < 1 || form.GuestCount > 10))
                 ModelState.AddModelError("GuestCount", "Indicá cuántas personas asistirán en total, incluyéndote (entre 1 y 10).");
+            if (invitation.Theme.Layout == "wedding-v4" && !form.HasDietaryRestrictions.HasValue)
+                ModelState.AddModelError("HasDietaryRestrictions", "Indicá si tenés alguna restricción alimentaria.");
             if (form.HasDietaryRestrictions == true && string.IsNullOrWhiteSpace(form.DietaryRestrictions))
                 ModelState.AddModelError("DietaryRestrictions", "Contanos cuáles son tus restricciones alimentarias.");
             if (!ModelState.IsValid)

@@ -3,7 +3,10 @@
     var preview = ViewData["Preview"] != null;
     var form = ViewData["RsvpForm"] as RsvpForm ?? new RsvpForm();
     var weddingV4 = Model.Theme.Layout == "wedding-v4";
-    var hasDietaryRestrictions = form.HasDietaryRestrictions ?? !string.IsNullOrWhiteSpace(form.DietaryRestrictions);
+    var hasDietaryRestrictions = form.HasDietaryRestrictions;
+    if (!hasDietaryRestrictions.HasValue && !string.IsNullOrWhiteSpace(form.DietaryRestrictions)) {
+        hasDietaryRestrictions = true;
+    }
 }
 <section class="rsvp-section" id="asistencia">
 <div class="rsvp-intro"><h2>@(ViewData["RsvpHeading"] as string ?? "Contamos con vos")</h2>@if(ViewData["RsvpIntro"] is string intro) { <p>@intro</p> } else { <p>Nos encantará compartir este día con vos.<br />Dejanos tu respuesta para preparar cada detalle.</p> }</div>
@@ -22,9 +25,9 @@
 }
 <small id="guest-count-help">Incluite a vos y a tus acompañantes. Respetá los lugares de tu invitación.</small></div>
 @if(weddingV4) {
-    <div class="form-field"><label for="guest-dietary-choice">¿Tenés alguna restricción alimentaria?</label><select id="guest-dietary-choice" name="HasDietaryRestrictions" data-dietary-choice aria-controls="guest-dietary-details"><option value="false" selected="@(!hasDietaryRestrictions)">No</option><option value="true" selected="@hasDietaryRestrictions">Sí</option></select></div>
-    <div class="form-field full" id="guest-dietary-details" data-dietary-details><label for="guest-dietary">Contanos cuáles</label><textarea id="guest-dietary" name="DietaryRestrictions" rows="2" maxlength="500" required="@hasDietaryRestrictions" placeholder="Alergias, celiaquía, alimentación vegetariana u otras necesidades">@form.DietaryRestrictions</textarea></div>
-    <div class="form-field full"><label for="guest-notes">Un mensaje para nosotros <span>(opcional)</span></label><textarea id="guest-notes" name="Notes" rows="3" maxlength="500">@form.Notes</textarea></div>
+    <div class="form-field"><label for="guest-dietary-choice">¿Tenés alguna restricción alimentaria?</label><select id="guest-dietary-choice" name="HasDietaryRestrictions" data-dietary-choice aria-controls="guest-dietary-details" required><option value="" selected="@(!hasDietaryRestrictions.HasValue)">Elegí tu respuesta</option><option value="false" selected="@(hasDietaryRestrictions == false)">No</option><option value="true" selected="@(hasDietaryRestrictions == true)">Sí</option></select></div>
+    <div class="form-field full" id="guest-dietary-details" data-dietary-details><label for="guest-dietary">Contanos cuáles</label><textarea id="guest-dietary" name="DietaryRestrictions" rows="2" maxlength="500" required="@(hasDietaryRestrictions == true)" placeholder="Alergias, celiaquía, alimentación vegetariana u otras necesidades">@form.DietaryRestrictions</textarea></div>
+    <div class="form-field full"><label for="guest-notes">Un mensaje para nosotros <span>(opcional)</span></label><textarea id="guest-notes" name="Notes" rows="3" maxlength="500" placeholder="Nos va a encantar leerte">@form.Notes</textarea></div>
     <div class="form-field full"><label for="guest-song">¿Qué canción no puede faltar? <span>(opcional)</span></label><input id="guest-song" name="SongRequest" value="@form.SongRequest" maxlength="200" /></div>
 } else {
     <div class="form-field"><label for="guest-contact">Email o teléfono <span>(opcional)</span></label><input id="guest-contact" name="Contact" value="@form.Contact" maxlength="200" /></div>

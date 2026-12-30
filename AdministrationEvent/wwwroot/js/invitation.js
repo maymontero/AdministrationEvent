@@ -11,9 +11,10 @@
     const status = spotify.querySelector('[data-spotify-status]');
     const discreetPlayer = spotify.dataset.spotifyDiscreet === 'true';
     const panel = spotify.querySelector('[data-spotify-panel]');
-    let playerFallback = false, musicPromptDismissed = false;
+    let playerFallback = false, musicPromptDismissed = false, musicAttention = true;
     const dismissMusicPrompt = () => {
       musicPromptDismissed = true;
+      musicAttention = false;
       button.classList.remove('music-needs-play');
     };
     const hidePlayer = hidden => {
@@ -26,6 +27,7 @@
     const clearPending = () => { if (pending) clearTimeout(pending); pending = null; };
     const fallback = () => {
       clearPending(); button.disabled = !ready;
+      musicAttention = false;
       button.classList.remove('music-needs-play');
       if (!ready) setLabel('♫ Spotify no disponible');
       if (discreetPlayer) {
@@ -40,7 +42,7 @@
       paused = isPaused; clearPending(); button.disabled = false;
       if (!paused) dismissMusicPrompt();
       if (discreetPlayer && !paused) { playerFallback = false; hidePlayer(true); }
-      button.classList.toggle('music-needs-play', discreetPlayer && !playerFallback && !musicPromptDismissed);
+      button.classList.toggle('music-needs-play', discreetPlayer && !playerFallback && musicAttention);
       const playLabel = discreetPlayer && !musicPromptDismissed ? '♫ Tocá para escuchar' : '♫ Reproducir';
       setLabel(playerFallback ? '♫ Abrir reproductor' : paused ? playLabel : '♫ Pausar');
       if (icon) icon.setAttribute('d', paused ? 'M19 14L34 24L19 34Z' : 'M17 14H22V34H17Z M27 14H32V34H27Z');
@@ -67,6 +69,20 @@
       pending = setTimeout(fallback, 5000);
       try { if (paused) controller.resume(); else controller.pause(); } catch { fallback(); }
     });
+    if (discreetPlayer) {
+      let leftTop = window.scrollY > 160;
+      window.addEventListener('scroll', () => {
+        if (window.scrollY > 160) { leftTop = true; return; }
+        if (window.scrollY > 24 || !leftTop) return;
+        leftTop = false;
+        if (!ready || !paused || playerFallback || button.disabled) return;
+        musicAttention = true;
+        button.classList.remove('music-needs-play');
+        // Restart the three pulses even if the previous animation has finished.
+        void button.offsetWidth;
+        button.classList.add('music-needs-play');
+      }, { passive: true });
+    }
     window.onSpotifyIframeApiReady = api => {
       try {
         api.createController(spotify.querySelector('[data-spotify-embed]'), {

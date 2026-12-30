@@ -157,7 +157,7 @@
     }
 
     @if(Model.RsvpEnabled) {
-        <div class="wedding-rsvp striped-section"><partial name="_Rsvp" model="Model" view-data='@(new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["RsvpHeading"] = "Contamos contigo", ["RsvpIntro"] = "Dejanos tu respuesta para preparar cada\ndetalle." })' /></div>
+        <div class="wedding-rsvp striped-section"><partial name="_Rsvp" model="Model" view-data='@(new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["RsvpHeading"] = "Contamos contigo", ["RsvpIntro"] = "Dejanos tu respuesta\npara preparar cada detalle." })' /></div>
     }
     <partial name="_SpotifyMusic" model="Model" />
     <footer class="wedding-footer">
