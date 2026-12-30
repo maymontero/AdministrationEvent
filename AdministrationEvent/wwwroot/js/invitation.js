@@ -9,22 +9,39 @@
       button.setAttribute('aria-label', text);
     };
     const status = spotify.querySelector('[data-spotify-status]');
+    const discreetPlayer = spotify.dataset.spotifyDiscreet === 'true';
+    const panel = spotify.querySelector('[data-spotify-panel]');
+    let playerFallback = false;
+    const hidePlayer = hidden => {
+      if (!discreetPlayer) return;
+      spotify.classList.toggle('spotify-player-hidden', hidden);
+      panel.inert = hidden;
+      panel.setAttribute('aria-hidden', String(hidden));
+    };
     let controller = null, ready = false, paused = true, pending = null;
     const clearPending = () => { if (pending) clearTimeout(pending); pending = null; };
     const fallback = () => {
       clearPending(); button.disabled = !ready;
       if (!ready) setLabel('♫ Spotify no disponible');
+      if (discreetPlayer) {
+        playerFallback = true;
+        hidePlayer(false);
+        button.disabled = false;
+        setLabel('♫ Abrir reproductor');
+      }
       status.textContent = 'Tocá Play en Spotify para escuchar.';
     };
     const update = isPaused => {
       paused = isPaused; clearPending(); button.disabled = false;
-      setLabel(paused ? '♫ Reproducir' : '♫ Pausar');
+      if (discreetPlayer && !paused) { playerFallback = false; hidePlayer(true); }
+      setLabel(playerFallback ? '♫ Abrir reproductor' : paused ? '♫ Reproducir' : '♫ Pausar');
       if (icon) icon.setAttribute('d', paused ? 'M19 14L34 24L19 34Z' : 'M17 14H22V34H17Z M27 14H32V34H27Z');
       button.setAttribute('aria-pressed', String(!paused));
       status.textContent = paused ? 'Reproducción pausada' : 'Sonando en Spotify';
     };
     button.hidden = false;
     button.disabled = true;
+    hidePlayer(true);
     setLabel('♫ Cargando…');
     const eagerLoad = () => {
       spotify.querySelectorAll('iframe').forEach(frame => { frame.loading = 'eager'; });
@@ -35,6 +52,7 @@
     eagerLoad();
     pending = setTimeout(fallback, 20000);
     button.addEventListener('click', () => {
+      if (playerFallback) { spotify.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       if (!ready) { fallback(); return; }
       button.disabled = true;
       pending = setTimeout(fallback, 5000);

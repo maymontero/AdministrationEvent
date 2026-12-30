@@ -39,7 +39,7 @@ namespace AdministrationEvent.Services
                 new InvitationSection
                 {
                     Title = "Celebración", DisplayMode = "backdrop",
-                    Content = "Luego de la ceremonia religiosa los esperamos en Bodega Spinoglio.\n\nAvenida Don Pedro de Mendoza 8238,\nMontevideo.",
+                    Content = "Luego de la ceremonia religiosa\nlos esperamos en\nBodega Spinoglio\n\nAvenida Don Pedro de Mendoza 8238,\nMontevideo.",
                     ImageUrl = "/images/zenia-diego/v4/baile.png", LinkLabel = "¿Cómo ir?",
                     LinkUrl = "https://www.google.com/maps/search/?api=1&query=Bodega+Spinoglio+Avenida+Don+Pedro+de+Mendoza+8238+Montevideo"
                 },
@@ -47,7 +47,7 @@ namespace AdministrationEvent.Services
                 new InvitationSection
                 {
                     Title = "Regalos", DisplayMode = "art-above", ImageUrl = "/images/zenia-diego/v4/perras-con-regalo.png",
-                    Content = "Banco Santander · Cuenta en USD\n\nDentro de Santander:\nCuenta: 7003513658\nSucursal 19 - Carrasco\n\nDesde otros bancos:\nCuenta: 0019007003513658"
+                    Content = "Banco Santander · Cuenta en USD\nTitular: {Titular}\n\nDesde Santander\n7003513658\nSucursal 19 - Carrasco\n\nDesde otros bancos\n0019007003513658"
                 }
             }
         };

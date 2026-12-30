@@ -8,7 +8,7 @@
     }
 }
 @if(trackId != null) {
-<section class="invitation-song" id="cancion" data-spotify-music data-track="@trackId" data-spotify-uri="spotify:@(resourceType):@(trackId)" data-player-height="@(resourceType == "playlist" && ViewData["CompactMusic"] == null ? 352 : 152)" aria-label="Música de la invitación">
+<section class="invitation-song" id="cancion" data-spotify-music data-spotify-discreet="@((Model.Theme.Layout == "wedding-v4").ToString().ToLowerInvariant())" data-track="@trackId" data-spotify-uri="spotify:@(resourceType):@(trackId)" data-player-height="@(resourceType == "playlist" && ViewData["CompactMusic"] == null ? 352 : 152)" aria-label="Música de la invitación">
     @if(ViewData["MusicControlInHero"] == null) {
     <div class="background-music">
         <button class="background-music-toggle" data-spotify-toggle type="button" hidden aria-pressed="false">♫ Reproducir</button>

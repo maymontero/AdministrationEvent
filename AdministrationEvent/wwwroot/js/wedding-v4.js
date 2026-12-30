@@ -36,16 +36,21 @@
   document.querySelectorAll('[data-copy-account]').forEach(button => {
     const number = button.dataset.copyAccount;
     if (!/^[0-9]+$/.test(number)) return;
+    const label = button.querySelector('[data-account-copy-label]');
     let resetTimer;
     button.hidden = false;
     button.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(number);
         button.dataset.copied = 'true';
+        label.textContent = 'Copiado';
         copyStatus.textContent = 'Número de cuenta copiado.';
         accountFallback.hidden = true;
         clearTimeout(resetTimer);
-        resetTimer = setTimeout(() => { delete button.dataset.copied; }, 2000);
+        resetTimer = setTimeout(() => {
+          delete button.dataset.copied;
+          label.textContent = 'Copiar';
+        }, 3000);
       } catch {
         accountFallback.value = number;
         accountFallback.hidden = false;
@@ -56,24 +61,4 @@
     });
   });
 
-  const copy = document.querySelector('[data-copy-bank]');
-  const fallback = document.querySelector('[data-bank-fallback]');
-  if (copy && fallback) {
-    copy.hidden = false;
-    const status = document.querySelector('[data-copy-status]');
-    const label = copy.querySelector('[data-copy-label]');
-    copy.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(fallback.value.trim());
-        label.textContent = 'Datos copiados';
-        status.textContent = 'Los datos bancarios se copiaron.';
-        fallback.hidden = true;
-        if (accountFallback) accountFallback.hidden = true;
-      } catch {
-        fallback.hidden = false;
-        fallback.focus(); fallback.select();
-        status.textContent = 'Seleccioná y copiá estos datos.';
-      }
-    });
-  }
 })();

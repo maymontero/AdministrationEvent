@@ -1,0 +1,10 @@
+@model string
+@foreach(var line in (Model ?? "").Replace("\r\n", "\n").Split('\n')) {
+    <span class="reference-copy-line">
+        @foreach(var part in System.Text.RegularExpressions.Regex.Split(line, @"(Bodega Spinoglio\.?)"))
+        {
+            if(part == "Bodega Spinoglio" || part == "Bodega Spinoglio.")
+            {
+                <strong>@part</strong> }
+            else { @part } }</span>
+}

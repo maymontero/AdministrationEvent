@@ -42,58 +42,64 @@ html{scroll-behavior:smooth;scroll-padding-top:24px}
 .winery-art{position:relative;z-index:-1;display:block;width:100%;height:auto;margin-top:-37%;mix-blend-mode:multiply;mask-image:linear-gradient(transparent,#000 14%,#000 88%,transparent 99%)}
 .striped-section{position:relative;isolation:isolate}
 .striped-section::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:url('/images/zenia-diego/v4/rayas.png') center top/100% auto repeat-y;mix-blend-mode:multiply;mask-image:linear-gradient(transparent,#000 5%,#000 92%,transparent)}
+.wedding-ceremony::before{mask-image:linear-gradient(transparent,#000 5%,#000 calc(100% - 150px),#000000b3 calc(100% - 80px),#00000080 100%)}
 .wedding-ceremony{text-align:center;padding:66px 18px 100px}
 .holy-family-art{position:relative;isolation:isolate;width:min(68%,272px);margin:0 auto 31px}
 .holy-family-art::before{content:"";position:absolute;z-index:-1;inset:-14% -22%;pointer-events:none;background:radial-gradient(ellipse closest-side,#fffef9 0%,#fffef9f5 64%,#fffef9b3 80%,#fffef900 100%);filter:blur(12px);border-radius:50%}
 .holy-family-art img{display:block;width:100%;height:auto}
-.ceremony-information{white-space:pre-line;font-size:1rem;line-height:1.5;margin:12px auto 22px!important;max-width:420px}
+.reference-copy-line{display:block;min-height:1.5em;white-space:nowrap}
+.ceremony-information{font-size:1rem;line-height:1.5;margin:12px auto 22px!important;max-width:420px}
 .ceremony-time{margin-top:28px}
 .little-star{display:block;color:var(--terracotta);font-size:18px;line-height:1;margin-bottom:15px}
 .ceremony-time p,.dress-code p{font:400 clamp(1.75rem,8.205vw,3.282rem)/1.1 var(--heading,Gloock,Georgia,serif);letter-spacing:normal}
 .small-label{font-size:.875rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--terracotta)}
 .ceremony-time .small-label{display:block;margin-top:5px}
-.wedding-celebration{position:relative;isolation:isolate;text-align:center;padding:48px 20px 78px;margin-top:-43px}
-.wedding-celebration::before{content:"";position:absolute;inset:0;z-index:-1;background:url('/images/zenia-diego/v4/celebracion.jpg') center/cover no-repeat;mix-blend-mode:multiply;mask-image:linear-gradient(transparent,#000 4%,#000 88%,transparent)}
-.celebration-paper{padding:48px 21px 36px;border-radius:26px;background:color-mix(in srgb,var(--paper) 76%,transparent)}
+.wedding-celebration{position:relative;isolation:isolate;text-align:center;padding:96px 20px 78px;margin-top:-43px}
+.wedding-celebration::before{content:"";position:absolute;inset:0;z-index:-1;background:url('/images/zenia-diego/v4/celebracion.jpg') center/cover no-repeat;mix-blend-mode:multiply;mask-image:linear-gradient(transparent,#00000040 6%,#000 18%,#000 88%,transparent)}
+.wedding-celebration::after{content:"";position:absolute;inset:0 0 auto;z-index:-1;height:clamp(135px,38vw,244px);pointer-events:none;background:url('/images/zenia-diego/v4/rayas.png') center top/100% auto no-repeat;mix-blend-mode:multiply;mask-image:linear-gradient(#00000080 0%,#0000004d 38%,#0000001a 72%,transparent 100%)}
+.celebration-paper{container-type:inline-size;padding:48px 21px 36px;border-radius:26px;background:color-mix(in srgb,var(--paper) 76%,transparent)}
 .dancing-art{display:block;width:90%;height:auto;max-width:390px;margin:36px auto 24px}
-.celebration-information{white-space:pre-line;font-size:1rem;line-height:1.5;margin:0 auto 22px!important;max-width:440px}
+.celebration-information{font-size:min(1rem,6cqw);line-height:1.5;margin:0 auto 22px!important;max-width:440px}
 .celebration-information strong{font-weight:600}
 .dress-code{margin-top:28px}
 .dress-code h3{margin:18px 0 5px;line-height:1.4}
 .dress-code .little-star{margin-bottom:0}
 .wedding-gifts{text-align:center;padding:65px 22px 60px}
 .dogs-art{display:block;width:78%;height:auto;max-width:340px;margin:0 auto 44px}
-.bank-details{font-size:1rem;line-height:1.5;margin:11px auto 24px;max-width:440px;overflow-wrap:anywhere}
-.bank-details p+p{margin-top:26px}
+.bank-details{font-size:1.0625rem;line-height:1.5;margin:11px auto 24px;max-width:440px;overflow-wrap:anywhere}
+.bank-group+.bank-group{margin-top:30px}
+.bank-group:has(.bank-account-copy)+.bank-group:has(.bank-account-copy)::before{content:"";display:block;width:160px;max-width:65%;height:1px;margin:0 auto 24px;background:#4c573229}
+.bank-group p+p{margin-top:4px}
 .bank-details strong{font-weight:600}
-.bank-account-line{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;vertical-align:middle}
-.bank-account-copy{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:32px;height:32px;margin-block:-4px;padding:7px;border:0;border-radius:50%;background:transparent;color:var(--olive);vertical-align:middle}
+.bank-account-number{white-space:nowrap}
+.wedding-v4 .bank-account-copy{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:112px;min-height:40px;margin-top:18px;padding:8px 18px;border:1px solid var(--olive);border-radius:999px;background:transparent;color:var(--olive);font-size:.9375rem;font-weight:600;line-height:1.4;transition:background .2s,color .2s}
 .bank-account-copy .wedding-icon{width:16px;height:18px}
 .bank-account-copy:hover{background:#4c573212}
+.bank-copy-check{display:none;font-size:18px;line-height:1}
+.wedding-v4 .bank-account-copy[data-copied=true]{background:var(--olive);color:var(--paper)}
 .bank-account-copy[data-copied=true] .wedding-icon{display:none}
-.bank-account-copy[data-copied=true]::after{content:"✓";font-size:18px}
+.bank-account-copy[data-copied=true] .bank-copy-check{display:inline}
 .bank-account-fallback{display:block;width:min(100%,280px);margin:8px auto;padding:10px;border:1px solid var(--olive);border-radius:8px;background:var(--paper);color:var(--ink);text-align:center}
-.copy-status{font-size:.875rem;min-height:24px;margin-top:10px!important}
-.bank-copy-fallback{display:block;width:100%;min-height:200px;margin-top:10px;padding:12px;border:1px solid var(--olive);border-radius:10px;background:var(--paper);color:var(--ink)}
 .wedding-extra{text-align:center;padding:40px 24px}
 .wedding-extra p{white-space:pre-line;margin:20px auto;max-width:440px}
 .wedding-extra img{display:block;width:100%;max-width:320px;margin:20px auto}
 .wedding-rsvp{padding:74px 20px 64px}
-.rsvp-section{padding:34px 24px 30px;border-radius:28px;background:#fffdf6;box-shadow:0 6px 18px #4c573210;scroll-margin-top:25px}
+.rsvp-section{container-type:inline-size;padding:34px 24px 30px;border-radius:28px;background:#fffdf6;box-shadow:0 6px 18px #4c573210;scroll-margin-top:25px}
 .rsvp-intro{text-align:center}
-.rsvp-intro p{font-weight:300;margin:24px auto 15px;max-width:400px}
+.wedding-v4 .rsvp-intro h2{font-size:clamp(1.75rem,8.65vw,3.46rem)}
+.rsvp-intro p{white-space:pre-line;font-size:clamp(1rem,5.9cqw,1.125rem);font-weight:400;margin:24px auto 18px;max-width:400px}
 .rsvp-form{display:grid;gap:14px}
 .form-field{min-width:0}
-.form-field label{display:block;font-size:.75rem;font-weight:600;line-height:1.4;margin-bottom:10px}
-.form-field label span{font-size:.8125rem;font-weight:300;color:#81876f}
-.form-field input,.form-field select,.form-field textarea{display:block;width:100%;min-height:48px;padding:12px 14px;border:1px solid #bcb99e;border-radius:9px;background:transparent;color:var(--ink);line-height:1.5;margin:0}
-.form-field select:has(option[value=""]:checked){color:#969984;font-weight:300}
+.form-field label{display:block;font-size:.875rem;font-weight:600;line-height:1.5;margin-bottom:10px}
+.form-field label span{font-size:.875rem;font-weight:400;color:#697356}
+.form-field input,.form-field select,.form-field textarea{display:block;width:100%;min-height:48px;padding:12px 14px;border:1px solid #bcb99e;border-radius:9px;background:transparent;color:var(--ink);font-size:1.0625rem;line-height:1.55;margin:0}
+.form-field select:has(option[value=""]:checked){color:#7a806a;font-weight:400}
 .form-field select option{color:var(--ink);font-weight:400}
 .form-field textarea{resize:vertical}
 .form-field select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='m5 8 5 5 5-5' stroke='%234C5732' stroke-width='1.5'/%3E%3C/svg%3E");background-size:20px;background-repeat:no-repeat;background-position:right 14px center;padding-right:43px}
-.form-field :is(input,textarea)::placeholder{color:#969984;opacity:1;font-weight:300}
-.form-field small{display:block;font-size:.8125rem;font-weight:300;color:#81876f;line-height:1.5;margin-top:8px}
-.form-field .button{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:46px;border:0;border-radius:999px;padding:12px 18px;background:var(--olive);color:var(--paper);font-size:.9375rem}
+.form-field :is(input,textarea)::placeholder{color:#7a806a;opacity:1;font-weight:400}
+.form-field small{display:block;font-size:.875rem;font-weight:400;color:#697356;line-height:1.5;margin-top:8px}
+.form-field .button{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:46px;border:0;border-radius:999px;padding:12px 18px;background:var(--olive);color:var(--paper);font-size:1rem}
 .form-field .button:hover{background:color-mix(in srgb,var(--olive),black 12%)}
 .form-field .button span{display:none}
 .form-field .button::before{content:"";width:20px;height:20px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m3 10 18-7-7 18-3-8-8-3Zm8 3L21 3' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
@@ -101,11 +107,13 @@ html{scroll-behavior:smooth;scroll-padding-top:24px}
 .errors,.rsvp-success{padding:12px;border-radius:8px;margin:15px 0;font-size:1rem;background:#f6eee3}
 .errors{color:#963c2b}
 .wedding-v4 .invitation-song{padding:0 25px 24px;max-width:470px;margin:auto}
+/* Keep the iframe mounted at a usable size so the music control still works. */
+.wedding-v4 .invitation-song.spotify-player-hidden{position:absolute;width:320px;max-width:none;height:152px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);pointer-events:none}
 .song-player iframe{display:block;border:0;border-radius:12px}
 .wedding-footer{text-align:center;padding:0 20px 50px}
 .footer-signature{display:flex;align-items:flex-start;justify-content:center;gap:3px;width:173px;height:70px;margin:0 auto 27px}
 .footer-signature svg{display:block;flex-shrink:0;width:70px;height:68px;overflow:hidden}
 .footer-signature .signature-amp{width:27px;height:51px;margin-top:2px}
-@media(min-width:550px){.hero-copy{padding-top:125px}.wedding-hero h1{margin-top:40px;margin-bottom:35px}.announcement{font-size:1.2rem}.wedding-date{font-size:1rem}.wedding-v4 .wedding-button{font-size:1.1rem;min-height:48px;padding:12px 28px}.wedding-ceremony{padding-top:90px;padding-bottom:120px}.holy-family-art{width:272px;margin-bottom:42px}.ceremony-information,.celebration-information,.bank-details{font-size:1.2rem}.celebration-paper{padding:55px 35px 42px}.wedding-celebration{padding:65px 30px 95px}.wedding-gifts{padding-block:80px}.wedding-rsvp{padding:80px 30px}.rsvp-section{padding:44px 36px}.rsvp-intro p{font-size:1.2rem}.rsvp-form{gap:20px}.wedding-footer{padding-bottom:60px}}
+@media(min-width:550px){.hero-copy{padding-top:125px}.wedding-hero h1{margin-top:40px;margin-bottom:35px}.announcement{font-size:1.2rem}.wedding-date{font-size:1rem}.wedding-v4 .wedding-button{font-size:1.1rem;min-height:48px;padding:12px 28px}.wedding-ceremony{padding-top:90px;padding-bottom:120px}.holy-family-art{width:272px;margin-bottom:42px}.ceremony-information,.bank-details{font-size:1.2rem}.celebration-information{font-size:min(1.2rem,6cqw)}.celebration-paper{padding:55px 35px 42px}.wedding-celebration{padding:140px 30px 95px}.wedding-gifts{padding-block:80px}.wedding-rsvp{padding:80px 30px}.rsvp-section{padding:44px 36px}.rsvp-intro p{font-size:1.2rem}.rsvp-form{gap:20px}.wedding-footer{padding-bottom:60px}}
 @media(max-width:359px){.hero-copy{padding-top:95px}.wedding-v4 h2{font-size:clamp(1.5rem,8.205vw,1.842rem)}.wedding-countdown{margin-top:24px}.wedding-ceremony{padding-inline:12px}.celebration-paper{padding-inline:16px}.wedding-celebration,.wedding-rsvp{padding-inline:14px}.rsvp-section{padding-inline:18px}.music-hint{max-width:175px}.wedding-date{letter-spacing:.1em}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.wedding-button{transition:none}}
