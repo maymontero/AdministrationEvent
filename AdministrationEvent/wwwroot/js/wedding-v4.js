@@ -61,6 +61,20 @@
     });
   });
 
+  const dietaryChoice = document.querySelector('[data-dietary-choice]');
+  const dietaryDetails = document.querySelector('[data-dietary-details]');
+  if (dietaryChoice && dietaryDetails) {
+    const field = dietaryDetails.querySelector('[name="DietaryRestrictions"]');
+    const updateDietaryDetails = () => {
+      const hasRestrictions = dietaryChoice.value === 'true';
+      dietaryDetails.hidden = !hasRestrictions;
+      field.disabled = !hasRestrictions;
+      field.required = hasRestrictions;
+    };
+    dietaryChoice.addEventListener('change', updateDietaryDetails);
+    updateDietaryDetails();
+  }
+
   // Reveal a few decorative elements once; keep backgrounds and form controls still.
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   if (!reducedMotion.matches && 'IntersectionObserver' in window) {

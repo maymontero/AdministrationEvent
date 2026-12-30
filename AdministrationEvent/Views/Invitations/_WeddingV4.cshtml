@@ -117,10 +117,12 @@
             @if(!string.IsNullOrEmpty(gifts.ImageUrl)) { <img class="dogs-art" src="@gifts.ImageUrl" width="682" height="484" alt="Las perritas de la pareja con un regalo" loading="lazy" /> }
             <h2 id="gifts-title" style="@(gifts.TitleFontSize.HasValue ? $"font-size:{gifts.TitleFontSize}px" : null)">@gifts.Title</h2>
             @{
-                var bankContent = gifts.Content.Replace("\r\n", "\n")
-                    .Replace("Titular: {Titular}", "Titular: Zenia Zaballa");
+                var bankContent = System.Text.RegularExpressions.Regex.Replace(
+                    gifts.Content.Replace("\r\n", "\n"),
+                    @"(?m)^Titular: (?:\{Titular\}|Zenia Zaballa)[ \t]*$",
+                    "Titular: Zenia Zaballa Lotito");
                 if(!System.Text.RegularExpressions.Regex.IsMatch(bankContent, @"^\s*Titular:", System.Text.RegularExpressions.RegexOptions.Multiline | System.Text.RegularExpressions.RegexOptions.IgnoreCase)) {
-                    bankContent = bankContent.Replace("Banco Santander · Cuenta en USD", "Banco Santander · Cuenta en USD\nTitular: Zenia Zaballa");
+                    bankContent = bankContent.Replace("Banco Santander · Cuenta en USD", "Banco Santander · Cuenta en USD\nTitular: Zenia Zaballa Lotito");
                 }
             }
             <div class="bank-details" data-bank-details>

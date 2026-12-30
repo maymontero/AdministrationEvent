@@ -91,6 +91,8 @@ namespace AdministrationEvent.Controllers
             if (string.IsNullOrWhiteSpace(form.Name)) ModelState.AddModelError("Name", "Ingresá tu nombre.");
             if (form.Attending == true && (!form.GuestCount.HasValue || form.GuestCount < 1 || form.GuestCount > 10))
                 ModelState.AddModelError("GuestCount", "Indicá cuántas personas asistirán en total, incluyéndote (entre 1 y 10).");
+            if (form.HasDietaryRestrictions == true && string.IsNullOrWhiteSpace(form.DietaryRestrictions))
+                ModelState.AddModelError("DietaryRestrictions", "Contanos cuáles son tus restricciones alimentarias.");
             if (!ModelState.IsValid)
             {
                 if (preview) ViewData["Preview"] = true;
@@ -104,7 +106,7 @@ namespace AdministrationEvent.Controllers
                 db.GuestResponses.Add(new GuestResponse {
                     InvitationId = entity.Id, GuestId = GuestMatching.FindUnique(db, entity.Id, form.Name), Name = form.Name.Trim(), Contact = form.Contact?.Trim() ?? "",
                     Attending = form.Attending.Value, GuestCount = form.Attending.Value ? form.GuestCount.Value : 0,
-                    DietaryRestrictions = form.DietaryRestrictions?.Trim() ?? "", SongRequest = form.SongRequest?.Trim() ?? "", Notes = form.Notes?.Trim() ?? "", SubmittedAtUtc = DateTime.UtcNow
+                    DietaryRestrictions = form.HasDietaryRestrictions == false ? "" : form.DietaryRestrictions?.Trim() ?? "", SongRequest = form.SongRequest?.Trim() ?? "", Notes = form.Notes?.Trim() ?? "", SubmittedAtUtc = DateTime.UtcNow
                 });
                 db.SaveChanges();
             }

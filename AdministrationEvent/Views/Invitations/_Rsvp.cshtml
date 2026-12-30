@@ -3,8 +3,7 @@
     var preview = ViewData["Preview"] != null;
     var form = ViewData["RsvpForm"] as RsvpForm ?? new RsvpForm();
     var weddingV4 = Model.Theme.Layout == "wedding-v4";
-    var combinedMessage = string.IsNullOrWhiteSpace(form.SongRequest) ? form.Notes
-        : string.IsNullOrWhiteSpace(form.Notes) ? form.SongRequest : form.Notes + "\n" + form.SongRequest;
+    var hasDietaryRestrictions = form.HasDietaryRestrictions ?? !string.IsNullOrWhiteSpace(form.DietaryRestrictions);
 }
 <section class="rsvp-section" id="asistencia">
 <div class="rsvp-intro"><h2>@(ViewData["RsvpHeading"] as string ?? "Contamos con vos")</h2>@if(ViewData["RsvpIntro"] is string intro) { <p>@intro</p> } else { <p>Nos encantará compartir este día con vos.<br />Dejanos tu respuesta para preparar cada detalle.</p> }</div>
@@ -22,13 +21,16 @@
     <select id="guest-count" name="GuestCount" required aria-describedby="guest-count-help"><option value="">Elegí la cantidad total</option>@for(var count = 1; count <= 10; count++) { <option value="@count" selected="@(form.GuestCount == count)">@count @(count == 1 ? "persona (solo yo)" : "personas en total")</option> }</select>
 }
 <small id="guest-count-help">Incluite a vos y a tus acompañantes. Respetá los lugares de tu invitación.</small></div>
-<div class="form-field"><label for="guest-contact">Email o teléfono <span>(opcional)</span></label><input id="guest-contact" name="Contact" value="@form.Contact" maxlength="200" /></div>
-<div class="form-field full"><label for="guest-dietary">¿Tenés alguna restricción alimentaria? <span>(opcional)</span></label><textarea id="guest-dietary" name="DietaryRestrictions" rows="2" maxlength="500" placeholder="Alergias, celiaquía, alimentación vegetariana u otras necesidades">@form.DietaryRestrictions</textarea></div>
 @if(weddingV4) {
-    <div class="form-field full"><label for="guest-notes">Un mensaje para nosotros o una canción que no puede faltar <span>(opcional)</span></label><textarea id="guest-notes" name="Notes" rows="3" maxlength="500">@combinedMessage</textarea></div>
+    <div class="form-field"><label for="guest-dietary-choice">¿Tenés alguna restricción alimentaria?</label><select id="guest-dietary-choice" name="HasDietaryRestrictions" data-dietary-choice aria-controls="guest-dietary-details"><option value="false" selected="@(!hasDietaryRestrictions)">No</option><option value="true" selected="@hasDietaryRestrictions">Sí</option></select></div>
+    <div class="form-field full" id="guest-dietary-details" data-dietary-details><label for="guest-dietary">Contanos cuáles</label><textarea id="guest-dietary" name="DietaryRestrictions" rows="2" maxlength="500" required="@hasDietaryRestrictions" placeholder="Alergias, celiaquía, alimentación vegetariana u otras necesidades">@form.DietaryRestrictions</textarea></div>
+    <div class="form-field full"><label for="guest-notes">Un mensaje para nosotros <span>(opcional)</span></label><textarea id="guest-notes" name="Notes" rows="3" maxlength="500">@form.Notes</textarea></div>
+    <div class="form-field full"><label for="guest-song">¿Qué canción no puede faltar? <span>(opcional)</span></label><input id="guest-song" name="SongRequest" value="@form.SongRequest" maxlength="200" /></div>
 } else {
+    <div class="form-field"><label for="guest-contact">Email o teléfono <span>(opcional)</span></label><input id="guest-contact" name="Contact" value="@form.Contact" maxlength="200" /></div>
+    <div class="form-field full"><label for="guest-dietary">¿Tenés alguna restricción alimentaria? <span>(opcional)</span></label><textarea id="guest-dietary" name="DietaryRestrictions" rows="2" maxlength="500" placeholder="Alergias, celiaquía, alimentación vegetariana u otras necesidades">@form.DietaryRestrictions</textarea></div>
     <div class="form-field full"><label for="guest-song">¿Qué canción no puede faltar? <span>(opcional)</span></label><input id="guest-song" name="SongRequest" value="@form.SongRequest" maxlength="200" placeholder="Nombre de la canción y artista" /></div>
     <div class="form-field full"><label for="guest-notes">Un mensaje para nosotros <span>(opcional)</span></label><textarea id="guest-notes" name="Notes" rows="3" maxlength="500">@form.Notes</textarea></div>
 }
-<div class="form-field full"><button class="button" type="submit">Enviar mi respuesta <span aria-hidden="true">→</span></button><small>Tu respuesta solo será visible para quienes organizan el evento.</small></div>
+<div class="form-field full"><button class="button" type="submit">Enviar mi respuesta <span aria-hidden="true">→</span></button><small>@(weddingV4 ? "Tu respuesta solo será visible para nosotros" : "Tu respuesta solo será visible para quienes organizan el evento.")</small></div>
 </form></section>

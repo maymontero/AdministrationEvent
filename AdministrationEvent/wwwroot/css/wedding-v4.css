@@ -44,7 +44,8 @@ html{scroll-behavior:smooth;scroll-padding-top:24px}
 .countdown-caption:not(:empty){margin-top:12px;font-size:1rem}
 .winery-art{position:relative;z-index:-1;display:block;width:100%;height:auto;margin-top:-37%;mix-blend-mode:multiply;mask-image:linear-gradient(transparent,#000 14%,#000 88%,transparent 99%)}
 .striped-section{position:relative;isolation:isolate}
-.striped-section::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:url('/images/zenia-diego/v4/rayas.png') center top/100% auto repeat-y;mix-blend-mode:multiply;mask-image:linear-gradient(transparent,#000 5%,#000 92%,transparent)}
+/* Use the clean upper half: the source artwork has a white seam below its midpoint. */
+.striped-section::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:url('/images/zenia-diego/v4/rayas.png') center top/100% 200% no-repeat;mix-blend-mode:multiply;mask-image:linear-gradient(transparent,#000 5%,#000 92%,transparent)}
 .wedding-ceremony::before{mask-image:linear-gradient(transparent,#000 5%)}
 .wedding-ceremony{text-align:center;padding:66px 18px 100px}
 .holy-family-art{position:relative;isolation:isolate;width:min(68%,272px);margin:0 auto 31px}
