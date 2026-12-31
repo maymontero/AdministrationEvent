@@ -30,8 +30,16 @@ namespace AdministrationEvent.Controllers
                 Responses = db.GuestResponses.AsNoTracking().Include(x => x.Companions).Where(x => x.InvitationId == entityId).OrderByDescending(x => x.SubmittedAtUtc).ThenByDescending(x => x.Id).ToList() };
         }
         [HttpGet("")]
-        public IActionResult Index([FromRoute] Guid id, string search, string status = "active", long? tag = null, long? table = null)
-        { var model = Page(id, search: search, status: status); if (model != null) { model.Tag = tag; model.Table = table; } return model == null ? NotFound() : View(model); }
+        public IActionResult Index([FromRoute] Guid id, string search = "", string status = "active", long? tag = null, long? table = null,
+            string view = null, string responseStatus = "all", int page = 1, bool newGuest = false)
+        {
+            var model = Page(id, search: search, status: status);
+            if (model == null) return NotFound();
+            model.Tag = tag; model.Table = table; model.PageNumber = page; model.ShowEditor = newGuest;
+            model.View = view == "responses" || (view == null && !model.Guests.Any() && model.Responses.Any()) ? "responses" : "guests";
+            model.ResponseStatus = responseStatus;
+            return View(model);
+        }
         [HttpGet("edit/{guestId:long}")]
         public IActionResult Edit([FromRoute] Guid id, long guestId)
         {
@@ -61,54 +69,65 @@ namespace AdministrationEvent.Controllers
             return RedirectToAction(nameof(Index), new { id });
         }
         [HttpGet("organization")]
-        public IActionResult Organization([FromRoute] Guid id)
-        { var model = Page(id); return model == null ? NotFound() : View(model); }
+        public IActionResult Organization([FromRoute] Guid id, string view = "tables", string search = "", string filter = "all", long? tag = null, int page = 1, string create = "")
+        {
+            var data = Page(id);
+            if (data == null) return NotFound();
+            return View(new GuestOrganizationPage(data) {
+                Navigation = new OrganizationNavigation { View = view == "tags" || view == "unseated" ? view : "tables", Search = search ?? "", Filter = filter ?? "all", Tag = tag, Page = page },
+                Create = create == "table" || create == "tag" ? create : ""
+            });
+        }
+        private IActionResult OrganizationRedirect(Guid id, OrganizationNavigation navigation, string fallback = "tables") => RedirectToAction(nameof(Organization), new {
+            id, view = navigation?.View ?? fallback, search = navigation?.Search, filter = navigation?.Filter,
+            tag = navigation?.Tag, page = navigation?.Page ?? 1
+        });
         [HttpPost("tag"), ValidateAntiForgeryToken]
-        public IActionResult SaveTag([FromRoute] Guid id, long tagId, string name, string color)
+        public IActionResult SaveTag([FromRoute] Guid id, long tagId, string name, string color, OrganizationNavigation navigation = null)
         {
             var entityId = EntityId(id); if (!entityId.HasValue) return NotFound();
             var tag = tagId == 0 ? new GuestTag { InvitationId = entityId.Value } : db.GuestTags.SingleOrDefault(x => x.Id == tagId && x.InvitationId == entityId);
             if (tag == null) return NotFound();
             name = name?.Trim();
             if (string.IsNullOrEmpty(name) || name.Length > 80 || color == null || !System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9a-fA-F]{6}$") || db.GuestTags.Any(x => x.InvitationId == entityId && x.Id != tagId && x.Name == name))
-            { TempData["Error"] = "Revisá el nombre (único, hasta 80 caracteres) y el color de la etiqueta."; return RedirectToAction(nameof(Organization), new { id }); }
+            { TempData["Error"] = "Revisá el nombre (único, hasta 80 caracteres) y el color de la etiqueta."; return OrganizationRedirect(id, navigation, "tags"); }
             tag.Name = name; tag.Color = color; if (tagId == 0) db.GuestTags.Add(tag);
-            db.SaveChanges(); TempData["Success"] = "Etiqueta guardada."; return RedirectToAction(nameof(Organization), new { id });
+            db.SaveChanges(); TempData["Success"] = "Etiqueta guardada."; return OrganizationRedirect(id, navigation, "tags");
         }
         [HttpPost("table"), ValidateAntiForgeryToken]
-        public IActionResult SaveTable([FromRoute] Guid id, long tableId, string name, int capacity)
+        public IActionResult SaveTable([FromRoute] Guid id, long tableId, string name, int capacity, OrganizationNavigation navigation = null)
         {
             var entityId = EntityId(id); if (!entityId.HasValue) return NotFound();
             var table = tableId == 0 ? new SeatingTable { InvitationId = entityId.Value } : db.SeatingTables.SingleOrDefault(x => x.Id == tableId && x.InvitationId == entityId);
             if (table == null) return NotFound(); name = name?.Trim();
             if (string.IsNullOrEmpty(name) || name.Length > 80 || capacity < 1 || capacity > 100 || db.SeatingTables.Any(x => x.InvitationId == entityId && x.Id != tableId && x.Name == name))
-            { TempData["Error"] = "Revisá el nombre (único, hasta 80 caracteres) y la capacidad (1–100)."; return RedirectToAction(nameof(Organization), new { id }); }
+            { TempData["Error"] = "Revisá el nombre (único, hasta 80 caracteres) y la capacidad (1–100)."; return OrganizationRedirect(id, navigation); }
             table.Name = name; table.Capacity = capacity; if (tableId == 0) db.SeatingTables.Add(table);
-            db.SaveChanges(); TempData["Success"] = "Mesa guardada."; return RedirectToAction(nameof(Organization), new { id });
+            db.SaveChanges(); TempData["Success"] = "Mesa guardada."; return OrganizationRedirect(id, navigation);
         }
         [HttpPost("assign/{guestId:long}"), ValidateAntiForgeryToken]
-        public IActionResult AssignTable([FromRoute] Guid id, long guestId, long? tableId)
+        public IActionResult AssignTable([FromRoute] Guid id, long guestId, long? tableId, OrganizationNavigation navigation = null)
         {
             var entityId = EntityId(id); if (!entityId.HasValue) return NotFound();
             var guest = db.Guests.SingleOrDefault(x => x.Id == guestId && x.InvitationId == entityId && !x.IsArchived && !x.IsWaitlisted);
             if (guest == null) return NotFound();
             if (tableId.HasValue && !db.SeatingTables.Any(x => x.Id == tableId && x.InvitationId == entityId)) return BadRequest();
             guest.TableId = tableId; db.SaveChanges(); TempData["Success"] = "Mesa asignada.";
-            return RedirectToAction(nameof(Organization), new { id });
+            return OrganizationRedirect(id, navigation);
         }
         [HttpPost("remove-tag/{tagId:long}"), ValidateAntiForgeryToken]
-        public IActionResult RemoveTag([FromRoute] Guid id, long tagId)
+        public IActionResult RemoveTag([FromRoute] Guid id, long tagId, OrganizationNavigation navigation = null)
         {
             var tag = db.GuestTags.SingleOrDefault(x => x.Id == tagId && x.InvitationId == EntityId(id)); if (tag == null) return NotFound();
-            db.GuestTags.Remove(tag); db.SaveChanges(); TempData["Success"] = "Etiqueta eliminada. Los invitados se conservan."; return RedirectToAction(nameof(Organization), new { id });
+            db.GuestTags.Remove(tag); db.SaveChanges(); TempData["Success"] = "Etiqueta eliminada. Los invitados se conservan."; return OrganizationRedirect(id, navigation, "tags");
         }
         [HttpPost("remove-table/{tableId:long}"), ValidateAntiForgeryToken]
-        public IActionResult RemoveTable([FromRoute] Guid id, long tableId)
+        public IActionResult RemoveTable([FromRoute] Guid id, long tableId, OrganizationNavigation navigation = null)
         {
             var table = db.SeatingTables.SingleOrDefault(x => x.Id == tableId && x.InvitationId == EntityId(id)); if (table == null) return NotFound();
             // Explicitly clear tracked assignments as well as the database SetNull relationship.
             foreach (var guest in db.Guests.Where(x => x.TableId == table.Id)) guest.TableId = null;
-            db.SeatingTables.Remove(table); db.SaveChanges(); TempData["Success"] = "Mesa eliminada. Sus invitados quedan sin mesa."; return RedirectToAction(nameof(Organization), new { id });
+            db.SeatingTables.Remove(table); db.SaveChanges(); TempData["Success"] = "Mesa eliminada. Sus invitados quedan sin mesa."; return OrganizationRedirect(id, navigation);
         }
         [HttpPost("archive/{guestId:long}"), ValidateAntiForgeryToken]
         public IActionResult Archive([FromRoute] Guid id, long guestId, bool restore = false)

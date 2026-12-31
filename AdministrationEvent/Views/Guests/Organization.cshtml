@@ -1,45 +1,108 @@
-@model GuestAdministration
+@model GuestOrganizationPage
 @using System.Linq
-@using Application
 @{
     ViewData["Title"] = "Etiquetas y mesas";
-    var active = Model.Guests.Where(g => !g.IsArchived && !g.IsWaitlisted).ToList();
-    var latest = Model.Responses.Where(r => r.GuestId.HasValue).GroupBy(r => r.GuestId.Value).ToDictionary(g => g.Key, g => g.First());
-    int Planned(Guest g) => latest.ContainsKey(g.Id) ? (latest[g.Id].Attending ? latest[g.Id].GuestCount : 0) : g.InvitedCount;
-    int Confirmed(Guest g) => latest.ContainsKey(g.Id) && latest[g.Id].Attending ? latest[g.Id].GuestCount : 0;
-    var unseated = active.Where(g => !g.TableId.HasValue && Planned(g) > 0).ToList();
+    var data = Model.Data;
+    var nav = Model.Navigation;
+    var root = "/admin/guests/" + data.Invitation.Id;
+    var organization = root + "/organization";
+    var unseatedPeople = Model.UnseatedGuests.Sum(Model.Planned);
+    var excess = Model.Tables.Count(x => x.Excess > 0);
+    string OrgUrl(string view = "tables", string filter = "all", string create = null) => Url.Action("Organization", new { id = data.Invitation.Id, view, filter, create });
+    string PageUrl(int page) => Url.Action("Organization", new { id = data.Invitation.Id, view = nav.View, search = nav.Search, filter = nav.Filter, tag = nav.Tag, page });
+    string PageNoun() => nav.View == "tags" ? "etiquetas" : nav.View == "unseated" ? "invitados o grupos" : "mesas";
 }
-<a href="/admin/guests/@Model.Invitation.Id">← Invitados y asistencia</a>
-<div class="page-heading"><div><span class="eyebrow">@Model.Invitation.Hosts</span><h1>Etiquetas y mesas</h1><p>Organizá los grupos y los lugares para compartir la celebración.</p></div></div>
+<div class="guest-workspace organization-workspace">
+<a class="guest-back" href="@root">← Invitados y asistencia</a>
+<header class="guest-page-heading">
+    <div><span class="eyebrow">@data.Invitation.Hosts</span><h1>Etiquetas y mesas</h1><p>Un lugar para cada grupo, todo en orden.</p></div>
+    <div class="guest-header-actions"><a class="guest-secondary-button" href="@OrgUrl(view: "tags", create: "tag")#organization-editor">+ Nueva etiqueta</a><a class="button" href="@OrgUrl(create: "table")#organization-editor">+ Nueva mesa</a></div>
+</header>
 @if(TempData["Success"] != null) { <p class="success" role="status">@TempData["Success"]</p> }
-@if(TempData["Error"] != null) { <p class="errors" role="alert">@TempData["Error"]</p> }
-<nav class="actions organization-nav">@if(Model.Invitation.SeatingPlanEnabled) { <a href="/admin/guests/@Model.Invitation.Id/plan">Organizar mesas en el plano ↗</a> }<a href="#mesas">Mesas (@Model.Tables.Count)</a><a href="#sin-mesa">Sin mesa (@unseated.Sum(Planned) personas)</a><a href="#etiquetas">Etiquetas (@Model.Tags.Count)</a></nav>
-<section id="mesas"><h2>Mesas</h2>
-<p>Los lugares previstos incluyen a quienes aún no respondieron y usan la cantidad confirmada cuando hay respuesta. Las ausencias, la lista de espera y los archivados no ocupan lugares. Cada pareja o familia se asigna completa a una mesa.</p>
-<form class="panel organization-create" method="post" action="/admin/guests/@Model.Invitation.Id/table">@Html.AntiForgeryToken()
-<div><label for="new-table">Nombre de la mesa</label><input id="new-table" name="name" maxlength="80" required placeholder="Ej.: Mesa 1" /></div>
-<div><label for="new-capacity">Lugares</label><input id="new-capacity" name="capacity" type="number" min="1" max="100" value="8" required /></div><button class="button">Crear mesa</button></form>
-<div class="organization-grid">
-@foreach(var table in Model.Tables) {
-    var guests = active.Where(g => g.TableId == table.Id).ToList(); var occupied = guests.Sum(Planned); var confirmed = guests.Sum(Confirmed);
-<article class="panel table-card"><h2>@table.Name</h2><p><strong>@occupied / @table.Capacity lugares previstos</strong> · @confirmed confirmados</p>
-@if(occupied > table.Capacity) { <p class="errors" role="status">La capacidad se supera por @(occupied - table.Capacity) personas. Revisá la distribución.</p> }
-else { <p>@(table.Capacity - occupied) lugares disponibles</p> }
-@if(!guests.Any()) { <p>Esta mesa todavía no tiene invitados.</p> }
-@foreach(var guest in guests) {
-<div class="seating-guest"><a href="/admin/guests/@Model.Invitation.Id/edit/@guest.Id">@guest.Name</a><span>@Planned(guest) personas · @(latest.ContainsKey(guest.Id) ? latest[guest.Id].Attending ? "Confirma" : "No asiste" : "Pendiente")</span>
-<div class="tag-list">@foreach(var tag in Model.Tags.Where(t => Model.TagAssignments.Any(a => a.GuestId == guest.Id && a.TagId == t.Id))) { <span class="tag-chip" style="--tag-color:@tag.Color">@tag.Name</span> }</div>
-<form class="table-assignment" method="post" action="/admin/guests/@Model.Invitation.Id/assign/@guest.Id">@Html.AntiForgeryToken()<label class="sr-only" for="move-@guest.Id">Mesa de @guest.Name</label><select id="move-@guest.Id" name="tableId"><option value="">Sin mesa</option>@foreach(var destination in Model.Tables) { <option value="@destination.Id" selected="@(destination.Id == table.Id)">@destination.Name</option> }</select><button class="button">Mover</button></form></div>
+@if(TempData["Error"] != null) { <p class="guest-alert errors" role="alert">@TempData["Error"]</p> }
+<div class="guest-overview" aria-label="Resumen de mesas">
+    <a class="guest-stat" href="@OrgUrl()"><span><i class="guest-status-dot is-yes" aria-hidden="true"></i>Mesas</span><strong>@Model.Tables.Count</strong><small>@Model.Tables.Sum(x => x.Table.Capacity) lugares de capacidad total</small></a>
+    <a class="guest-stat" href="@OrgUrl()"><span><i class="guest-status-dot is-yes" aria-hidden="true"></i>Personas ubicadas</span><strong>@Model.Tables.Sum(x => x.Planned)</strong><small>de @Model.ActiveGuests.Sum(Model.Planned) previstas en la lista</small></a>
+    <a class="guest-stat @(unseatedPeople > 0 ? "needs-review" : "")" href="@OrgUrl(view: "unseated")"><span><i class="guest-status-dot is-pending" aria-hidden="true"></i>Personas sin mesa</span><strong>@unseatedPeople</strong><small>@Model.UnseatedGuests.Count grupos por ubicar</small></a>
+    <a class="guest-stat @(excess > 0 ? "needs-review" : "")" href="@OrgUrl(filter: "excess")"><span><i class="guest-status-dot is-no" aria-hidden="true"></i>Mesas con exceso</span><strong>@excess</strong><small>@(excess > 0 ? "Revisá los lugares previstos" : "Capacidades en orden")</small></a>
+</div>
+@if(Model.Create != "") {
+    <section class="guest-editor-card" id="organization-editor" aria-labelledby="organization-editor-title">
+    <div class="guest-editor-heading"><div><span class="eyebrow">Organización</span><h2 id="organization-editor-title">@(Model.Create == "table" ? "Nueva mesa" : "Nueva etiqueta")</h2></div><a href="@OrgUrl(view: nav.View)">Cancelar</a></div>
+    @if(Model.Create == "table") {
+        <form class="org-create-form" method="post" action="@root/table">@Html.AntiForgeryToken()<partial name="_OrganizationNavigation" model="nav" /><input type="hidden" name="tableId" value="0" />
+        <div><label for="new-table-name">Nombre de la mesa</label><input id="new-table-name" name="name" maxlength="80" required placeholder="Ej.: Mesa 1" /></div><div><label for="new-table-capacity">Lugares</label><input id="new-table-capacity" name="capacity" type="number" min="1" max="100" value="8" required /></div><button class="button" type="submit">Crear mesa</button></form>
+    } else {
+        <form class="org-create-form" method="post" action="@root/tag">@Html.AntiForgeryToken()<partial name="_OrganizationNavigation" model="nav" /><input type="hidden" name="tagId" value="0" />
+        <div><label for="new-tag-name">Nombre de la etiqueta</label><input id="new-tag-name" name="name" maxlength="80" required placeholder="Ej.: Familia de la novia" /></div><div class="org-color-field"><label for="new-tag-color">Color</label><input id="new-tag-color" name="color" type="color" value="#758558" /></div><button class="button" type="submit">Crear etiqueta</button></form>
+    }
+    </section>
 }
-<details><summary>Editar mesa</summary><form method="post" action="/admin/guests/@Model.Invitation.Id/table">@Html.AntiForgeryToken()<input type="hidden" name="tableId" value="@table.Id" /><label for="table-name-@table.Id">Nombre</label><input id="table-name-@table.Id" name="name" value="@table.Name" maxlength="80" required /><label for="capacity-@table.Id">Capacidad</label><input id="capacity-@table.Id" name="capacity" value="@table.Capacity" type="number" min="1" max="100" required /><button class="button">Guardar mesa</button></form>
-<form method="post" action="/admin/guests/@Model.Invitation.Id/remove-table/@table.Id">@Html.AntiForgeryToken()<p>Al eliminar la mesa, sus invitados quedan sin mesa.</p><button class="quiet">Eliminar mesa</button></form></details>
-</article> }
-</div></section>
-<section id="sin-mesa"><h2>Invitados sin mesa</h2><p>@unseated.Sum(Planned) personas · @unseated.Sum(Confirmed) confirmadas</p>
-@if(!unseated.Any()) { <p class="panel">No hay invitados pendientes de ubicar.</p> }
-@foreach(var guest in unseated) { <article class="panel seating-unassigned"><div><a href="/admin/guests/@Model.Invitation.Id/edit/@guest.Id"><strong>@guest.Name</strong></a><p>@Planned(guest) personas · @(latest.ContainsKey(guest.Id) ? "Confirma" : "Pendiente")</p></div><form class="table-assignment" method="post" action="/admin/guests/@Model.Invitation.Id/assign/@guest.Id">@Html.AntiForgeryToken()<label class="sr-only" for="assign-@guest.Id">Mesa de @guest.Name</label><select id="assign-@guest.Id" name="tableId" required><option value="">Elegí una mesa</option>@foreach(var table in Model.Tables) { <option value="@table.Id">@table.Name</option> }</select><button class="button">Asignar</button></form></article> }
+<section class="guest-directory" aria-label="Organización de mesas y etiquetas">
+    <nav class="guest-view-tabs org-view-tabs" aria-label="Vistas de organización">
+        <a href="@OrgUrl()" class="@(nav.View == "tables" ? "is-active" : "")" aria-current="@(nav.View == "tables" ? "page" : null)">Mesas <span>@Model.Tables.Count</span></a>
+        <a href="@OrgUrl(view: "unseated")" class="@(nav.View == "unseated" ? "is-active" : "")" aria-current="@(nav.View == "unseated" ? "page" : null)">Sin mesa <span>@Model.UnseatedGuests.Count</span></a>
+        <a href="@OrgUrl(view: "tags")" class="@(nav.View == "tags" ? "is-active" : "")" aria-current="@(nav.View == "tags" ? "page" : null)">Etiquetas <span>@Model.Tags.Count</span></a>
+        @if(data.Invitation.SeatingPlanEnabled) { <a class="org-plan-link" href="@root/plan">Ver plano ↗</a> }
+    </nav>
+    <form class="guest-toolbar" method="get" action="@organization"><input type="hidden" name="view" value="@nav.View" />
+        <div class="guest-search"><label class="sr-only" for="organization-search">Buscar por nombre, grupo o acompañante</label><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" id="organization-search" name="search" value="@nav.Search" placeholder="@(nav.View == "tags" ? "Buscar etiqueta o invitado…" : nav.View == "unseated" ? "Buscar invitado o acompañante…" : "Buscar mesa o invitado…")" /></div>
+        @if(nav.View == "tables") {
+            <div><label class="sr-only" for="organization-filter">Disponibilidad de mesas</label><select id="organization-filter" name="filter"><option value="all" selected="@(nav.Filter == "all")">Todas las mesas</option><option value="available" selected="@(nav.Filter == "available")">Con lugares libres</option><option value="full" selected="@(nav.Filter == "full")">Completas</option><option value="excess" selected="@(nav.Filter == "excess")">Con exceso</option><option value="empty" selected="@(nav.Filter == "empty")">Sin ocupación</option></select></div>
+        } else if(nav.View == "unseated") {
+            <div><label class="sr-only" for="organization-filter">Asistencia de invitados sin mesa</label><select id="organization-filter" name="filter"><option value="all" selected="@(nav.Filter == "all")">Todos los estados</option><option value="confirmed" selected="@(nav.Filter == "confirmed")">Confirmados</option><option value="pending" selected="@(nav.Filter == "pending")">Por responder</option></select></div>
+        }
+        @if(nav.View != "tags" && Model.Tags.Any()) { <div><label class="sr-only" for="organization-tag">Filtrar por etiqueta</label><select id="organization-tag" name="tag"><option value="">Todas las etiquetas</option>@foreach(var tag in data.Tags) { <option value="@tag.Id" selected="@(nav.Tag == tag.Id)">@tag.Name</option> }</select></div> }
+        <button class="guest-filter-button" type="submit">Filtrar</button>
+        @if(!string.IsNullOrWhiteSpace(nav.Search) || nav.Filter != "all" || nav.Tag.HasValue) { <a class="guest-clear" href="@OrgUrl(view: nav.View)">Limpiar</a> }
+    </form>
+    <div class="guest-list-caption"><p><strong>@Model.TotalCount</strong> @PageNoun()@if(nav.View == "unseated") { <span> · @Model.FilteredUnseated.Sum(Model.Planned) personas previstas</span> }</p><span class="guest-expand-hint">Abrí una fila para organizar los detalles</span></div>
+    @if(Model.TotalCount == 0) {
+        <div class="guest-empty"><span aria-hidden="true">◇</span><h2>@(nav.View == "unseated" ? "No hay grupos pendientes de ubicar" : nav.View == "tags" ? "No hay etiquetas para mostrar" : "No hay mesas para mostrar")</h2><p>@(!string.IsNullOrWhiteSpace(nav.Search) || nav.Filter != "all" || nav.Tag.HasValue ? "Probá cambiando o limpiando los filtros." : nav.View == "unseated" ? "Los grupos de tu lista que necesiten un lugar aparecerán acá." : nav.View == "tags" ? "Creá etiquetas para organizar familia, amigos y otros grupos." : "Creá la primera mesa para empezar a distribuir a tus invitados.")</p>
+        @if(nav.View != "unseated") { <a class="guest-secondary-button" href="@OrgUrl(view: nav.View, create: nav.View == "tags" ? "tag" : "table")#organization-editor">@(nav.View == "tags" ? "+ Nueva etiqueta" : "+ Nueva mesa")</a> }</div>
+    } else if(nav.View == "tables") {
+        <div class="guest-list-head org-table-grid" aria-hidden="true"><span>Mesa</span><span>Ocupación prevista</span><span>Disponibilidad</span><span>Grupos</span><span></span></div>
+        @foreach(var row in Model.PageTables) {
+            var table = row.Table;
+            <details class="guest-row org-table-row" name="organization-row" id="table-@table.Id">
+                <summary class="guest-row-summary org-table-grid">
+                    <span class="guest-row-person"><strong>@table.Name</strong><small>Capacidad para @table.Capacity personas</small></span>
+                    <span class="org-occupancy"><strong>@row.Planned <small>/ @table.Capacity</small></strong><span class="org-capacity-bar @(row.Excess > 0 ? "is-excess" : "")" aria-hidden="true"><i style="width:@(Math.Min(100, row.Planned * 100 / Math.Max(1, table.Capacity)))%"></i></span><small>@row.Confirmed confirmadas</small></span>
+                    <span class="org-table-availability"><span class="guest-state @(row.Excess > 0 ? "is-no" : row.Available == 0 ? "is-pending" : "is-yes")">@(row.Excess > 0 ? "+" + row.Excess + " de exceso" : row.Available == 0 ? "Completa" : row.Available + " libres")</span></span>
+                    <span class="org-table-groups"><span class="guest-mobile-label">Grupos </span>@row.Guests.Count</span><span class="guest-row-chevron" aria-hidden="true">⌄</span>
+                </summary>
+                <div class="guest-row-detail org-table-detail">
+                    @if(row.Excess > 0) { <p class="guest-detail-notice">Hay @row.Excess @(row.Excess == 1 ? "persona más que lugares disponibles" : "personas más que lugares disponibles"). Mové un grupo o ajustá la capacidad.</p> }
+                    <div class="org-detail-heading"><h3>Grupos en esta mesa</h3><a href="@Url.Action("Index", new { id = data.Invitation.Id, table = table.Id })">Ver en invitados →</a></div>
+                    @if(!row.Guests.Any()) { <p class="guest-muted">Esta mesa todavía no tiene invitados. Podés asignarlos desde <a href="@OrgUrl(view: "unseated")">Sin mesa</a>.</p> }
+                    <div class="org-member-list">@foreach(var guest in row.Guests) { <partial name="_OrganizationGuestRow" model='@(new OrganizationGuestRow { Page = Model, Guest = guest, Scope = table.Id.ToString() })' /> }</div>
+                    <details class="guest-detail-action org-edit-disclosure"><summary>Editar mesa</summary>
+                        <form class="org-create-form" method="post" action="@root/table">@Html.AntiForgeryToken()<partial name="_OrganizationNavigation" model="nav" /><input type="hidden" name="tableId" value="@table.Id" /><div><label for="table-name-@table.Id">Nombre</label><input id="table-name-@table.Id" name="name" value="@table.Name" maxlength="80" required /></div><div><label for="table-capacity-@table.Id">Lugares</label><input id="table-capacity-@table.Id" name="capacity" type="number" min="1" max="100" value="@table.Capacity" required /></div><button class="button" type="submit">Guardar mesa</button></form>
+                        <details class="org-remove"><summary>Eliminar mesa</summary><p>Sus invitados quedarán sin mesa. Podrás volver a ubicarlos desde «Sin mesa».</p><form method="post" action="@root/remove-table/@table.Id">@Html.AntiForgeryToken()<partial name="_OrganizationNavigation" model="nav" /><button class="org-remove-button" type="submit">Eliminar esta mesa</button></form></details>
+                    </details>
+                </div>
+            </details>
+        }
+    } else if(nav.View == "unseated") {
+        <div class="guest-list-head org-person-grid" aria-hidden="true"><span>Invitado o grupo</span><span>Asistencia</span><span>Personas previstas</span><span>Ubicación</span><span></span></div>
+        @foreach(var guest in Model.PageUnseated) { <partial name="_OrganizationGuestRow" model="@(new OrganizationGuestRow { Page = Model, Guest = guest })" /> }
+    } else {
+        <div class="guest-list-head org-tag-grid" aria-hidden="true"><span>Etiqueta</span><span>Grupos</span><span>Personas previstas</span><span>Confirmadas</span><span></span></div>
+        @foreach(var row in Model.PageTags) {
+            var tag = row.Tag;
+            <details class="guest-row org-tag-row" name="organization-row" id="tag-@tag.Id">
+                <summary class="guest-row-summary org-tag-grid"><span class="guest-row-person"><strong class="org-tag-name"><i style="--tag-color:@tag.Color" aria-hidden="true"></i>@tag.Name</strong><small>Etiqueta de tu lista</small></span><span class="org-tag-groups">@row.Guests.Count <span class="guest-mobile-label">grupos</span></span><span class="org-tag-planned"><span class="guest-mobile-label">Previstas </span>@row.Planned</span><span class="org-tag-confirmed"><span class="guest-mobile-label">Confirmadas </span>@row.Confirmed</span><span class="guest-row-chevron" aria-hidden="true">⌄</span></summary>
+                <div class="guest-row-detail"><div class="org-detail-heading"><h3>Invitados con esta etiqueta</h3><a href="@Url.Action("Index", new { id = data.Invitation.Id, tag = tag.Id })">Ver en invitados →</a></div>
+                @if(!row.Guests.Any()) { <p class="guest-muted">No hay grupos de la lista fija con esta etiqueta. Podés asignarla al agregar o editar un invitado.</p> }
+                <div class="org-member-list">@foreach(var guest in row.Guests) { <partial name="_OrganizationGuestRow" model='@(new OrganizationGuestRow { Page = Model, Guest = guest, AllowAssignment = false, Scope = tag.Id.ToString() })' /> }</div>
+                <details class="guest-detail-action org-edit-disclosure"><summary>Editar etiqueta</summary>
+                    <form class="org-create-form" method="post" action="@root/tag">@Html.AntiForgeryToken()<partial name="_OrganizationNavigation" model="nav" /><input type="hidden" name="tagId" value="@tag.Id" /><div><label for="tag-name-@tag.Id">Nombre</label><input id="tag-name-@tag.Id" name="name" value="@tag.Name" maxlength="80" required /></div><div class="org-color-field"><label for="tag-color-@tag.Id">Color</label><input id="tag-color-@tag.Id" name="color" type="color" value="@tag.Color" /></div><button class="button" type="submit">Guardar etiqueta</button></form>
+                    <details class="org-remove"><summary>Eliminar etiqueta</summary><p>Se quitará de todos los invitados que la usan. Los invitados se conservan.</p><form method="post" action="@root/remove-tag/@tag.Id">@Html.AntiForgeryToken()<partial name="_OrganizationNavigation" model="nav" /><button class="org-remove-button" type="submit">Eliminar esta etiqueta</button></form></details>
+                </details></div>
+            </details>
+        }
+    }
+    @if(Model.TotalCount > 0) { <nav class="guest-pagination" aria-label="Paginación de organización"><span>@((Model.CurrentPage - 1) * GuestOrganizationPage.PageSize + 1)–@Math.Min(Model.CurrentPage * GuestOrganizationPage.PageSize, Model.TotalCount) de @Model.TotalCount</span><div>@if(Model.CurrentPage > 1) { <a href="@PageUrl(Model.CurrentPage - 1)" rel="prev">← Anterior</a> }<span>Página @Model.CurrentPage de @Model.PageCount</span>@if(Model.CurrentPage < Model.PageCount) { <a href="@PageUrl(Model.CurrentPage + 1)" rel="next">Siguiente →</a> }</div></nav> }
 </section>
-<section id="etiquetas"><h2>Etiquetas</h2><p>Podés usar varias por invitado: familia, amigos, trabajo u otros grupos.</p>
-<form class="panel organization-create" method="post" action="/admin/guests/@Model.Invitation.Id/tag">@Html.AntiForgeryToken()<div><label for="new-tag">Nombre</label><input id="new-tag" name="name" maxlength="80" required placeholder="Ej.: Familia de la novia" /></div><div><label for="new-color">Color</label><input id="new-color" name="color" type="color" value="#54745b" /></div><button class="button">Crear etiqueta</button></form>
-<div class="organization-grid">@foreach(var tag in Model.Tags) { <article class="panel"><span class="tag-chip" style="--tag-color:@tag.Color">@tag.Name</span><p>@active.Count(g => Model.TagAssignments.Any(a => a.GuestId == g.Id && a.TagId == tag.Id)) grupos en lista fija</p><a href="/admin/guests/@Model.Invitation.Id?tag=@tag.Id">Ver invitados</a><details><summary>Editar etiqueta</summary><form method="post" action="/admin/guests/@Model.Invitation.Id/tag">@Html.AntiForgeryToken()<input type="hidden" name="tagId" value="@tag.Id" /><label for="tag-name-@tag.Id">Nombre</label><input id="tag-name-@tag.Id" name="name" value="@tag.Name" maxlength="80" required /><label for="tag-color-@tag.Id">Color</label><input id="tag-color-@tag.Id" name="color" type="color" value="@tag.Color" /><button class="button">Guardar etiqueta</button></form><form method="post" action="/admin/guests/@Model.Invitation.Id/remove-tag/@tag.Id">@Html.AntiForgeryToken()<p>Se quitará esta etiqueta de todos los invitados.</p><button class="quiet">Eliminar etiqueta</button></form></details></article> }</div>
-</section>
+<details class="org-count-help"><summary>Cómo calculamos los lugares</summary><p>Los lugares previstos usan la última respuesta de cada grupo. Si todavía no respondió, reservamos su cantidad de invitados. Quienes no asisten, los archivados y la lista de espera no ocupan lugares. Cada grupo se asigna completo a una mesa. Las etiquetas pueden compartirse: sus cantidades no se suman entre sí.</p></details>
+</div>

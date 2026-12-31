@@ -1,0 +1,16 @@
+@model GuestAdministration
+@{ var root = "/admin/guests/" + Model.Invitation.Id; }
+<section class="guest-editor-card" id="guest-editor" aria-labelledby="guest-editor-title">
+<div class="guest-editor-heading"><div><span class="eyebrow">Tu lista</span><h2 id="guest-editor-title">@(Model.Editor.Id == 0 ? "Agregar invitado" : "Editar invitado")</h2></div><a href="@root">Cancelar</a></div>
+<form class="guest-editor-form" method="post" action="@root/save">
+@Html.AntiForgeryToken()<div asp-validation-summary="All" class="errors guest-field-wide"></div><input type="hidden" name="Id" value="@Model.Editor.Id" />
+<div><label for="edit-name">Nombre o familia</label><input id="edit-name" name="Name" value="@Model.Editor.Name" maxlength="120" required autocomplete="name" /></div>
+<div><label for="edit-contact">Email o teléfono <span>(opcional)</span></label><input id="edit-contact" name="Contact" value="@Model.Editor.Contact" maxlength="200" /></div>
+<div><label for="edit-count">Personas invitadas en este grupo</label><input id="edit-count" name="InvitedCount" type="number" min="1" max="10" value="@Model.Editor.InvitedCount" required /></div>
+<div><label for="edit-list">Lista</label><select id="edit-list" name="IsWaitlisted"><option value="false" selected="@(!Model.Editor.IsWaitlisted)">Lista fija</option><option value="true" selected="@Model.Editor.IsWaitlisted">Lista de espera</option></select></div>
+<div><label for="edit-table">Mesa</label><select id="edit-table" name="TableId"><option value="">Sin asignar</option>@foreach(var table in Model.Tables) { <option value="@table.Id" selected="@(Model.Editor.TableId == table.Id)">@table.Name · @table.Capacity lugares</option> }</select></div>
+<div><label for="edit-notes">Notas internas <span>(opcional)</span></label><textarea id="edit-notes" name="Notes" maxlength="500" rows="2">@Model.Editor.Notes</textarea></div>
+@if(Model.Tags.Any()) { <fieldset class="guest-tags guest-field-wide"><legend>Etiquetas</legend>@foreach(var tag in Model.Tags) { <label><input type="checkbox" name="TagIds" value="@tag.Id" checked="@Model.Editor.TagIds.Contains(tag.Id)" /><span class="tag-chip" style="--tag-color:@tag.Color">@tag.Name</span></label> }</fieldset> }
+<div class="guest-field-wide"><button class="button" type="submit">Guardar invitado</button></div>
+</form>
+</section>

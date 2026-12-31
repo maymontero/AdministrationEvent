@@ -4,95 +4,124 @@
 @{
     ViewData["Title"] = "Invitados y asistencia";
     var active = Model.Guests.Where(x => !x.IsArchived && !x.IsWaitlisted).ToList();
-    var waiting = Model.Guests.Where(x => !x.IsArchived && x.IsWaitlisted).ToList();
-    var latest = Model.Responses.Where(x => x.GuestId.HasValue).GroupBy(x => x.GuestId.Value).ToDictionary(x => x.Key, x => x.First());
-    var unlinked = Model.Responses.Where(x => !x.GuestId.HasValue).ToList();
-    var shown = Model.Guests.Where(x => Model.Status == "archived" ? x.IsArchived : Model.Status == "waitlist" ? !x.IsArchived && x.IsWaitlisted : !x.IsArchived && !x.IsWaitlisted)
-        .Where(x => string.IsNullOrWhiteSpace(Model.Search) || x.Name.Contains(Model.Search, StringComparison.OrdinalIgnoreCase) || x.Contact.Contains(Model.Search, StringComparison.OrdinalIgnoreCase))
-        .Where(x => !Model.Tag.HasValue || Model.TagAssignments.Any(a => a.GuestId == x.Id && a.TagId == Model.Tag))
-        .Where(x => !Model.Table.HasValue || (Model.Table == 0 ? !x.TableId.HasValue : x.TableId == Model.Table))
-        .Where(x => Model.Status != "pending" || !latest.ContainsKey(x.Id))
-        .Where(x => Model.Status != "yes" || (latest.ContainsKey(x.Id) && latest[x.Id].Attending))
-        .Where(x => Model.Status != "no" || (latest.ContainsKey(x.Id) && !latest[x.Id].Attending)).ToList();
-    var confirmed = active.Where(x => latest.ContainsKey(x.Id) && latest[x.Id].Attending).ToList();
+    var latest = Model.LatestResponses;
+    var unlinked = Model.Responses.Count(x => !x.GuestId.HasValue);
+    var confirmed = active.Where(x => latest.TryGetValue(x.Id, out var response) && response.Attending).ToList();
+    var pending = active.Count(x => !latest.ContainsKey(x.Id));
+    var absent = active.Count(x => latest.TryGetValue(x.Id, out var response) && !response.Attending);
     var zone = TimeZoneInfo.FindSystemTimeZoneById(Model.Invitation.TimeZone);
+    var root = "/admin/guests/" + Model.Invitation.Id;
+    var responsesView = Model.View == "responses";
+    var showEditor = Model.ShowEditor || Model.Editor.Id != 0 || !ViewData.ModelState.IsValid;
+    string ListUrl(string view = null, string status = null, string responseStatus = null, int page = 1) => Url.Action("Index", new {
+        id = Model.Invitation.Id, view = view ?? Model.View, status = status ?? Model.Status,
+        responseStatus = responseStatus ?? Model.ResponseStatus, search = Model.Search, tag = Model.Tag, table = Model.Table, page
+    });
+    string OverviewUrl(string view, string status = "active", string responseStatus = "all") => Url.Action("Index", new { id = Model.Invitation.Id, view, status, responseStatus });
 }
-<a href="/admin">← Mis invitaciones</a>
-<div class="page-heading"><div><span class="eyebrow">@Model.Invitation.Hosts</span><h1>Invitados y asistencia</h1><p>Organizá la lista y revisá las respuestas en un mismo lugar.</p></div><div class="actions"><a href="/admin/guests/@Model.Invitation.Id/organization">Etiquetas y mesas</a><a href="/admin/edit/@Model.Invitation.Id">Configurar invitación</a><a href="/admin/preview/@Model.Invitation.Id">Vista previa ↗</a></div></div>
+<div class="guest-workspace">
+<a class="guest-back" href="/admin">← Mis invitaciones</a>
+<header class="guest-page-heading">
+    <div><span class="eyebrow">@Model.Invitation.Hosts</span><h1>Invitados y asistencia</h1><p>Todo listo para recibirlos.</p></div>
+    <div class="guest-header-actions"><a class="guest-secondary-button" href="@root/organization">Etiquetas y mesas</a><a class="button" href="@root?newGuest=true#guest-editor">+ Agregar invitado</a></div>
+</header>
 @if(TempData["Success"] != null) { <p class="success" role="status">@TempData["Success"]</p> }
-@if(TempData["Error"] != null) { <p class="errors" role="alert">@TempData["Error"]</p> }
-<div class="guest-summary">
-<div class="panel"><strong>@active.Sum(x => x.InvitedCount)</strong><span>Personas en lista fija · @active.Count grupos</span></div>
-<div class="panel"><strong>@confirmed.Sum(x => latest[x.Id].GuestCount)</strong><span>Personas confirmadas</span></div>
-<div class="panel"><strong>@active.Count(x => !latest.ContainsKey(x.Id))</strong><span>Invitados o familias pendientes</span></div>
-<div class="panel"><strong>@active.Count(x => latest.ContainsKey(x.Id) && !latest[x.Id].Attending)</strong><span>Invitados o familias que no asisten</span></div>
-<div class="panel"><strong>@waiting.Sum(x => x.InvitedCount)</strong><span>Personas en espera · @waiting.Count grupos</span></div>
+@if(TempData["Error"] != null) { <p class="errors guest-alert" role="alert">@TempData["Error"]</p> }
+<div class="guest-overview" aria-label="Resumen de asistencia">
+    <a href="@OverviewUrl(view: "guests", status: "yes")" class="guest-stat"><span><i class="guest-status-dot is-yes" aria-hidden="true"></i>Personas confirmadas</span><strong>@confirmed.Sum(x => latest[x.Id].GuestCount)</strong><small>@confirmed.Count grupos de tu lista</small></a>
+    <a href="@OverviewUrl(view: "guests", status: "pending")" class="guest-stat"><span><i class="guest-status-dot is-pending" aria-hidden="true"></i>Por responder</span><strong>@pending</strong><small>invitados o grupos</small></a>
+    <a href="@OverviewUrl(view: "guests", status: "no")" class="guest-stat"><span><i class="guest-status-dot is-no" aria-hidden="true"></i>No asisten</span><strong>@absent</strong><small>invitados o grupos</small></a>
+    <a href="@OverviewUrl(view: "responses", responseStatus: "unlinked")" class="guest-stat @(unlinked > 0 ? "needs-review" : "")"><span><i class="guest-status-dot is-review" aria-hidden="true"></i>Respuestas por asociar</span><strong>@unlinked</strong><small>@(unlinked > 0 ? "Pendientes de incluir en tu lista" : "Todo al día")</small></a>
 </div>
-@if(unlinked.Any()) { <p class="guest-notice">Hay @unlinked.Count respuestas sin asociar. Revisalas abajo para incluirlas en el seguimiento.</p> }
-<div class="guest-layout">
-<section class="panel">
-<h2>@(Model.Editor.Id == 0 ? "Agregar invitado" : "Editar invitado")</h2>
-<form method="post" action="/admin/guests/@Model.Invitation.Id/save">
-@Html.AntiForgeryToken()<div asp-validation-summary="All" class="errors"></div>
-<input type="hidden" name="Id" value="@Model.Editor.Id" />
-<label for="edit-name">Nombre o familia</label><input id="edit-name" name="Name" value="@Model.Editor.Name" maxlength="120" required />
-<label for="edit-contact">Email o teléfono (opcional)</label><input id="edit-contact" name="Contact" value="@Model.Editor.Contact" maxlength="200" />
-<label for="edit-list">Lista</label><select id="edit-list" name="IsWaitlisted"><option value="false" selected="@(!Model.Editor.IsWaitlisted)">Lista fija</option><option value="true" selected="@Model.Editor.IsWaitlisted">Lista de espera</option></select>
-<label for="edit-count">Personas invitadas en este grupo</label><input id="edit-count" name="InvitedCount" type="number" min="1" max="10" value="@Model.Editor.InvitedCount" required />
-<label for="edit-table">Mesa</label><select id="edit-table" name="TableId"><option value="">Sin mesa</option>@foreach(var table in Model.Tables) { <option value="@table.Id" selected="@(Model.Editor.TableId == table.Id)">@table.Name · @table.Capacity lugares</option> }</select>
-<fieldset class="guest-tags"><legend>Etiquetas</legend>@if(!Model.Tags.Any()) { <p>Creá etiquetas en <a href="/admin/guests/@Model.Invitation.Id/organization">Etiquetas y mesas</a>.</p> }@foreach(var tag in Model.Tags) { <label><input type="checkbox" name="TagIds" value="@tag.Id" checked="@Model.Editor.TagIds.Contains(tag.Id)" /><span class="tag-chip" style="--tag-color:@tag.Color">@tag.Name</span></label> }</fieldset>
-<label for="edit-notes">Notas internas (opcional)</label><textarea id="edit-notes" name="Notes" maxlength="500" rows="3">@Model.Editor.Notes</textarea>
-<button class="button" type="submit">Guardar invitado</button>
-@if(Model.Editor.Id != 0) { <a href="/admin/guests/@Model.Invitation.Id">Cancelar edición</a> }
-</form></section>
-<section>
-<form class="guest-filters panel" method="get" action="/admin/guests/@Model.Invitation.Id">
-<div><label for="search">Buscar nombre o contacto</label><input id="search" name="search" value="@Model.Search" /></div>
-<div><label for="status">Estado</label><select id="status" name="status">
-<option value="active" selected="@(Model.Status == "active")">Lista fija · todos</option><option value="waitlist" selected="@(Model.Status == "waitlist")">Lista de espera</option><option value="pending" selected="@(Model.Status == "pending")">Pendientes</option><option value="yes" selected="@(Model.Status == "yes")">Confirman</option><option value="no" selected="@(Model.Status == "no")">No asisten</option><option value="archived" selected="@(Model.Status == "archived")">Archivados</option>
-</select></div>
-<div><label for="tag-filter">Etiqueta</label><select id="tag-filter" name="tag"><option value="">Todas</option>@foreach(var tag in Model.Tags) { <option value="@tag.Id" selected="@(Model.Tag == tag.Id)">@tag.Name</option> }</select></div>
-<div><label for="table-filter">Mesa</label><select id="table-filter" name="table"><option value="">Todas</option><option value="0" selected="@(Model.Table == 0)">Sin mesa</option>@foreach(var table in Model.Tables) { <option value="@table.Id" selected="@(Model.Table == table.Id)">@table.Name</option> }</select></div>
-<button class="button" type="submit">Filtrar</button></form>
-<p>@shown.Count invitados o familias en esta vista</p>
-@if(!shown.Any()) { <div class="panel"><p>No hay invitados en esta vista. Agregá el primero o cambiá los filtros.</p></div> }
-@foreach(var guest in shown) {
-    GuestResponse response = latest.ContainsKey(guest.Id) ? latest[guest.Id] : null;
-<article class="panel guest-entry">
-<div class="guest-entry-heading"><h2>@guest.Name</h2><span class="guest-badge">@(guest.IsArchived ? "Archivado" : guest.IsWaitlisted ? "En espera" : response == null ? "Pendiente" : response.Attending ? "Confirma" : "No asiste")</span></div>
-<div class="tag-list">@foreach(var tag in Model.Tags.Where(t => Model.TagAssignments.Any(a => a.GuestId == guest.Id && a.TagId == t.Id))) { <span class="tag-chip" style="--tag-color:@tag.Color">@tag.Name</span> }</div>
-<p>Mesa: @(Model.Tables.FirstOrDefault(t => t.Id == guest.TableId)?.Name ?? "Sin asignar")</p>
-<p>@guest.InvitedCount @(guest.IsWaitlisted ? "personas en espera" : "personas invitadas") @if(response != null) { <text>· @response.GuestCount confirmadas</text> }</p>
-@if(!string.IsNullOrEmpty(guest.Contact)) { <p>@guest.Contact</p> }
-@if(!string.IsNullOrEmpty(guest.Notes)) { <p class="guest-note">@guest.Notes</p> }
-@if(response != null) { <p><small>Última respuesta: @TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(response.SubmittedAtUtc, DateTimeKind.Utc), zone).ToString("dd/MM/yyyy HH:mm")</small></p>
-<partial name="_ResponseCompanions" model="response.Companions" />
-@if(response.GuestCount > guest.InvitedCount) { <p class="errors">Revisar: confirmó más personas que las invitadas.</p> } }
-<div class="actions"><a href="/admin/guests/@Model.Invitation.Id/edit/@guest.Id">Editar</a>
-<form method="post" action="/admin/guests/@Model.Invitation.Id/archive/@guest.Id">@Html.AntiForgeryToken()<input type="hidden" name="restore" value="@guest.IsArchived.ToString().ToLowerInvariant()" /><button class="quiet" type="submit">@(guest.IsArchived ? "Recuperar" : "Quitar de la lista")</button></form></div>
-@if(!guest.IsArchived) {
-<form method="post" action="/admin/guests/@Model.Invitation.Id/membership/@guest.Id">@Html.AntiForgeryToken()<input type="hidden" name="waitlisted" value="@((!guest.IsWaitlisted).ToString().ToLowerInvariant())" /><button class="quiet" type="submit">@(guest.IsWaitlisted ? "Pasar a lista fija" : "Mover a lista de espera")</button></form>
-}
-@if(!guest.IsArchived && !guest.IsWaitlisted) {
-<details><summary>Registrar o actualizar respuesta</summary><form class="guest-record" method="post" action="/admin/guests/@Model.Invitation.Id/response/@guest.Id">
-@Html.AntiForgeryToken()<label for="attending-@guest.Id">Asistencia de @guest.Name</label><select id="attending-@guest.Id" name="Attending" required><option value="">Elegí una respuesta</option><option value="true">Confirma asistencia</option><option value="false">No asiste</option></select>
-<label for="count-@guest.Id">Personas que asistirán</label><input id="count-@guest.Id" name="GuestCount" type="number" min="1" max="@guest.InvitedCount" value="@(response?.Attending == true ? Math.Min(response.GuestCount, guest.InvitedCount) : 1)" required />
-<label for="dietary-@guest.Id">Restricciones alimentarias</label><textarea id="dietary-@guest.Id" name="DietaryRestrictions" maxlength="500" rows="2">@response?.DietaryRestrictions</textarea>
-<label for="song-@guest.Id">Canción sugerida</label><input id="song-@guest.Id" name="SongRequest" maxlength="200" value="@response?.SongRequest" />
-<label for="notes-@guest.Id">Mensaje o aclaración</label><textarea id="notes-@guest.Id" name="Notes" maxlength="500" rows="2"></textarea><button class="button" type="submit">Guardar respuesta</button></form></details>
-}
-</article> }
-</section></div>
-<section class="guest-inbox" id="respuestas"><h2>Respuestas recibidas</h2><p>Se conserva cada envío. Para cada invitado, el estado y los totales usan su última respuesta asociada. La cantidad incluye al titular y sus acompañantes, aunque solo figure un nombre. Asociá una respuesta a un grupo que incluya a todas las personas que confirma; podés editar el grupo si hace falta. Un enlace común no verifica la identidad de quien responde.</p>
-@if(!Model.Responses.Any()) { <div class="panel">Todavía no hay respuestas. Las pruebas de la vista previa no se guardan.</div> }
-@foreach(var response in Model.Responses.OrderBy(x => x.GuestId.HasValue)) {
-<article class="panel guest-entry"><div class="guest-entry-heading"><h2>@response.Name</h2><span class="guest-badge">@(response.Attending ? "Asiste" : "No asiste") · @response.GuestCount personas</span></div>
-<partial name="_ResponseCompanions" model="response.Companions" />
-@if(!string.IsNullOrWhiteSpace(response.DietaryRestrictions)) { <p class="guest-note"><strong>Restricciones alimentarias:</strong> @response.DietaryRestrictions</p> }
-@if(!string.IsNullOrWhiteSpace(response.SongRequest)) { <p class="guest-note"><strong>Canción sugerida:</strong> @response.SongRequest</p> }
-<p>@response.Contact</p><p class="guest-note">@response.Notes</p><small>@TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(response.SubmittedAtUtc, DateTimeKind.Utc), zone).ToString("dd/MM/yyyy HH:mm") · Respuesta #@response.Id</small>
-@if(response.GuestId.HasValue && latest[response.GuestId.Value].Id != response.Id) { <p><small>Histórica: hay una respuesta más reciente para este invitado.</small></p> }
-@if(response.GuestId.HasValue && Model.Guests.Any(x => x.Id == response.GuestId && (x.IsArchived || x.IsWaitlisted))) { <p>Invitado archivado o en espera: no suma en los totales.</p> }
-<form class="guest-link" method="post" action="/admin/guests/@Model.Invitation.Id/link/@response.Id">@Html.AntiForgeryToken()<label for="link-@response.Id">Asociar respuesta de @response.Name</label><select id="link-@response.Id" name="guestId"><option value="">Sin asociar</option>@foreach(var guest in active) { <option value="@guest.Id" selected="@(guest.Id == response.GuestId)">@guest.Name (@guest.InvitedCount personas, #@guest.Id)</option> }</select><button class="button" type="submit">Guardar asociación</button></form>
-</article> }
+@if(showEditor) { <partial name="_GuestEditor" model="Model" /> }
+<section class="guest-directory" aria-label="Gestión de invitados">
+    <nav class="guest-view-tabs" aria-label="Listados de invitados">
+        <a href="@ListUrl(view: "guests")" class="@(!responsesView ? "is-active" : "")" aria-current="@(!responsesView ? "page" : null)">Lista de invitados <span>@active.Count</span></a>
+        <a href="@ListUrl(view: "responses")" class="@(responsesView ? "is-active" : "")" aria-current="@(responsesView ? "page" : null)">Respuestas recibidas <span>@Model.Responses.Count</span></a>
+    </nav>
+    <form class="guest-toolbar" method="get" action="@root">
+        <input type="hidden" name="view" value="@Model.View" />
+        <div class="guest-search"><label class="sr-only" for="guest-search">Buscar por nombre, acompañante o contacto</label><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="guest-search" name="search" value="@Model.Search" placeholder="Buscar nombre o acompañante…" type="search" /></div>
+        @if(responsesView) {
+            <div><label class="sr-only" for="response-filter">Filtrar respuestas</label><select id="response-filter" name="responseStatus"><option value="all" selected="@(Model.ResponseStatus == "all")">Todas las respuestas</option><option value="unlinked" selected="@(Model.ResponseStatus == "unlinked")">Por asociar</option><option value="linked" selected="@(Model.ResponseStatus == "linked")">Asociadas a la lista</option><option value="yes" selected="@(Model.ResponseStatus == "yes")">Asisten</option><option value="no" selected="@(Model.ResponseStatus == "no")">No asisten</option></select></div>
+        } else {
+            <div><label class="sr-only" for="guest-status">Estado de asistencia</label><select id="guest-status" name="status"><option value="active" selected="@(Model.Status == "active")">Todos los estados</option><option value="pending" selected="@(Model.Status == "pending")">Por responder</option><option value="yes" selected="@(Model.Status == "yes")">Confirmaron</option><option value="no" selected="@(Model.Status == "no")">No asisten</option><option value="waitlist" selected="@(Model.Status == "waitlist")">Lista de espera</option><option value="archived" selected="@(Model.Status == "archived")">Archivados</option></select></div>
+            <div><label class="sr-only" for="guest-table-filter">Filtrar por mesa</label><select id="guest-table-filter" name="table"><option value="">Todas las mesas</option><option value="0" selected="@(Model.Table == 0)">Sin mesa</option>@foreach(var table in Model.Tables) { <option value="@table.Id" selected="@(Model.Table == table.Id)">@table.Name</option> }</select></div>
+            @if(Model.Tags.Any()) { <div><label class="sr-only" for="guest-tag-filter">Filtrar por etiqueta</label><select id="guest-tag-filter" name="tag"><option value="">Todas las etiquetas</option>@foreach(var tag in Model.Tags) { <option value="@tag.Id" selected="@(Model.Tag == tag.Id)">@tag.Name</option> }</select></div> }
+        }
+        <button class="guest-filter-button" type="submit">Filtrar</button>
+        @if(!string.IsNullOrWhiteSpace(Model.Search) || Model.Tag.HasValue || Model.Table.HasValue || (responsesView ? Model.ResponseStatus != "all" : Model.Status != "active")) { <a class="guest-clear" href="@root?view=@Model.View">Limpiar</a> }
+    </form>
+    <div class="guest-list-caption"><p><strong>@Model.TotalCount</strong> @(responsesView ? "respuestas" : "invitados o grupos")@if(!responsesView) { <span> · @active.Sum(x => x.InvitedCount) personas invitadas en tu lista</span> }</p><span class="guest-expand-hint">Abrí una fila para ver los detalles</span></div>
+    @if(Model.TotalCount == 0) {
+        <div class="guest-empty"><span aria-hidden="true">◇</span><h2>@(responsesView ? "No hay respuestas para mostrar" : "No hay invitados para mostrar")</h2><p>@(responsesView ? "Las respuestas del formulario aparecerán acá. Si aplicaste filtros, probá cambiarlos." : "Agregá invitados a tu lista o probá cambiando los filtros.")</p>@if(!responsesView && !Model.Guests.Any()) { <a class="guest-secondary-button" href="@root?newGuest=true#guest-editor">Agregar el primer invitado</a> }</div>
+    } else if(responsesView) {
+        <div class="guest-list-head guest-response-grid" aria-hidden="true"><span>Quien responde</span><span>Asistencia</span><span>Personas</span><span>Recibida</span><span></span></div>
+        <div class="guest-rows">
+        @foreach(var response in Model.PageResponses) {
+            var linkedGuest = Model.Guests.FirstOrDefault(x => x.Id == response.GuestId);
+            var historical = response.GuestId.HasValue && latest.TryGetValue(response.GuestId.Value, out var current) && current.Id != response.Id;
+            <details class="guest-row" name="guest-row" id="response-@response.Id">
+                <summary class="guest-row-summary guest-response-grid">
+                    <span class="guest-row-person"><strong>@response.Name</strong><small class="@(!response.GuestId.HasValue ? "guest-review-text" : "")">@(historical ? "Respuesta anterior" : linkedGuest != null ? "Asociada a " + linkedGuest.Name : "Por asociar a la lista")@if(response.Companions.Count > 0) { <text> · @response.Companions.Count @(response.Companions.Count == 1 ? "acompañante" : "acompañantes")</text> }</small></span>
+                    <span><span class="guest-state @(response.Attending ? "is-yes" : "is-no")">@(response.Attending ? "Asiste" : "No asiste")</span></span>
+                    <span class="guest-row-count"><span class="guest-mobile-label">Personas </span>@response.GuestCount</span>
+                    <span class="guest-row-date">@TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(response.SubmittedAtUtc, DateTimeKind.Utc), zone).ToString("dd MMM · HH:mm")</span>
+                    <span class="guest-row-chevron" aria-hidden="true">⌄</span>
+                </summary>
+                <div class="guest-row-detail">
+                    @if(historical) { <p class="guest-detail-notice">Hay una respuesta más reciente de este grupo. Esta se conserva como historial.</p> }
+                    @if(linkedGuest?.IsArchived == true || linkedGuest?.IsWaitlisted == true) { <p class="guest-detail-notice">Este grupo está archivado o en espera. No suma en los totales de tu lista.</p> }
+                    <partial name="_GuestResponseDetails" model="response" />
+                    <details class="guest-detail-action" open="@(!response.GuestId.HasValue)"><summary>@(response.GuestId.HasValue ? "Cambiar asociación con la lista" : "Asociar esta respuesta")</summary>
+                        <form class="guest-associate-form" method="post" action="@root/link/@response.Id">@Html.AntiForgeryToken()<div><label for="link-@response.Id">Invitado o grupo de tu lista</label><select id="link-@response.Id" name="guestId"><option value="">Sin asociar</option>@foreach(var guest in active) { <option value="@guest.Id" selected="@(guest.Id == response.GuestId)">@guest.Name · @guest.InvitedCount personas</option> }</select></div><button class="guest-secondary-button" type="submit">Guardar asociación</button></form>
+                        @if(!active.Any()) { <p class="guest-muted">Primero <a href="@root?newGuest=true#guest-editor">agregá el invitado o grupo a tu lista</a>.</p> }
+                    </details>
+                </div>
+            </details>
+        }
+        </div>
+    } else {
+        <div class="guest-list-head guest-invitation-grid" aria-hidden="true"><span>Invitado o grupo</span><span>Estado</span><span>Personas</span><span>Mesa</span><span></span></div>
+        <div class="guest-rows">
+        @foreach(var guest in Model.PageGuests) {
+            latest.TryGetValue(guest.Id, out var response);
+            var state = guest.IsArchived ? "archived" : guest.IsWaitlisted ? "waitlist" : response == null ? "pending" : response.Attending ? "yes" : "no";
+            var stateLabel = state == "archived" ? "Archivado" : state == "waitlist" ? "En espera" : state == "pending" ? "Por responder" : state == "yes" ? "Confirmado" : "No asiste";
+            var tags = Model.Tags.Where(t => Model.TagAssignments.Any(a => a.GuestId == guest.Id && a.TagId == t.Id)).ToList();
+            <details class="guest-row" name="guest-row" id="guest-@guest.Id">
+                <summary class="guest-row-summary guest-invitation-grid">
+                    <span class="guest-row-person"><strong>@guest.Name</strong><small>@guest.InvitedCount @(guest.InvitedCount == 1 ? "persona invitada" : "personas invitadas")@if(tags.Any()) { <text> · @string.Join(" · ", tags.Select(x => x.Name))</text> }</small></span>
+                    <span><span class="guest-state is-@state">@stateLabel</span></span>
+                    <span class="guest-row-count"><span class="guest-mobile-label">Confirmadas </span>@(response != null ? response.GuestCount.ToString() : "—")<small> / @guest.InvitedCount</small></span>
+                    <span class="guest-row-table">@(Model.Tables.FirstOrDefault(t => t.Id == guest.TableId)?.Name ?? "Sin mesa")</span>
+                    <span class="guest-row-chevron" aria-hidden="true">⌄</span>
+                </summary>
+                <div class="guest-row-detail">
+                    @if(!string.IsNullOrWhiteSpace(guest.Contact) || !string.IsNullOrWhiteSpace(guest.Notes)) { <div class="guest-private-info">@if(!string.IsNullOrWhiteSpace(guest.Contact)) { <p><strong>Contacto</strong> @guest.Contact</p> }@if(!string.IsNullOrWhiteSpace(guest.Notes)) { <p class="guest-note"><strong>Notas internas</strong> @guest.Notes</p> }</div> }
+                    @if(response != null) { <partial name="_GuestResponseDetails" model="response" /><p class="guest-muted">Última respuesta: @TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(response.SubmittedAtUtc, DateTimeKind.Utc), zone).ToString("dd/MM/yyyy · HH:mm")</p>@if(response.GuestCount > guest.InvitedCount) { <p class="guest-detail-notice">Revisar: confirmó más personas que las invitadas.</p> } }
+                    else { <p class="guest-muted">Todavía no recibimos una respuesta de este grupo.</p> }
+                    <div class="guest-row-actions"><a class="guest-secondary-button" href="@root/edit/@guest.Id#guest-editor">Editar invitado</a>
+                    @if(!guest.IsArchived && !guest.IsWaitlisted) {
+                        <details class="guest-detail-action guest-manual-response"><summary>Registrar respuesta manual</summary><form class="guest-manual-form" method="post" action="@root/response/@guest.Id">@Html.AntiForgeryToken()
+                        <div><label for="attending-@guest.Id">Asistencia</label><select id="attending-@guest.Id" name="Attending" required><option value="">Elegí una respuesta</option><option value="true">Confirma asistencia</option><option value="false">No asiste</option></select></div>
+                        <div><label for="count-@guest.Id">Personas que asistirán</label><input id="count-@guest.Id" name="GuestCount" type="number" min="1" max="@guest.InvitedCount" value="@(response?.Attending == true ? Math.Min(response.GuestCount, guest.InvitedCount) : 1)" required /></div>
+                        <div><label for="dietary-@guest.Id">Restricciones alimentarias</label><textarea id="dietary-@guest.Id" name="DietaryRestrictions" maxlength="500" rows="2">@response?.DietaryRestrictions</textarea></div>
+                        <div><label for="song-@guest.Id">Canción sugerida</label><input id="song-@guest.Id" name="SongRequest" maxlength="200" value="@response?.SongRequest" /></div>
+                        <div class="guest-field-wide"><label for="notes-@guest.Id">Mensaje o aclaración</label><textarea id="notes-@guest.Id" name="Notes" maxlength="500" rows="2"></textarea></div><button class="button" type="submit">Guardar respuesta</button></form></details>
+                    }
+                    <details class="guest-detail-action guest-manage"><summary>Más opciones</summary><div>
+                        @if(!guest.IsArchived) { <form method="post" action="@root/membership/@guest.Id">@Html.AntiForgeryToken()<input type="hidden" name="waitlisted" value="@((!guest.IsWaitlisted).ToString().ToLowerInvariant())" /><button class="quiet" type="submit">@(guest.IsWaitlisted ? "Pasar a lista fija" : "Mover a lista de espera")</button></form> }
+                        <form method="post" action="@root/archive/@guest.Id">@Html.AntiForgeryToken()<input type="hidden" name="restore" value="@guest.IsArchived.ToString().ToLowerInvariant()" /><button class="quiet" type="submit">@(guest.IsArchived ? "Recuperar invitado" : "Archivar invitado")</button></form>
+                    </div></details></div>
+                </div>
+            </details>
+        }
+        </div>
+    }
+    @if(Model.TotalCount > 0) {
+        <nav class="guest-pagination" aria-label="Paginación de invitados"><span>@((Model.CurrentPage - 1) * GuestAdministration.PageSize + 1)–@Math.Min(Model.CurrentPage * GuestAdministration.PageSize, Model.TotalCount) de @Model.TotalCount</span><div>@if(Model.CurrentPage > 1) { <a href="@ListUrl(page: Model.CurrentPage - 1)" rel="prev">← Anterior</a> }<span>Página @Model.CurrentPage de @Model.PageCount</span>@if(Model.CurrentPage < Model.PageCount) { <a href="@ListUrl(page: Model.CurrentPage + 1)" rel="next">Siguiente →</a> }</div></nav>
+    }
 </section>
+<p class="guest-list-footnote">Los totales usan la última respuesta asociada de cada grupo de la lista fija. Las respuestas por asociar, los grupos en espera y los archivados se muestran aparte.</p>
+</div>

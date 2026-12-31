@@ -1,0 +1,14 @@
+@model Application.GuestResponse
+<div class="guest-response-content">
+    <section><h3>@(Model.Attending ? "Personas confirmadas" : "Respuesta de asistencia")</h3>
+        <ul class="guest-attendees"><li><div><strong>@Model.Name</strong><span>Quien responde</span>@if(!string.IsNullOrWhiteSpace(Model.DietaryRestrictions)) { <p>Restricciones: @Model.DietaryRestrictions</p> }</div></li>
+        @foreach(var companion in Model.Companions.OrderBy(x => x.Id)) { <li><div><strong>@companion.Name</strong>@if(companion.IsMinor) { <span>Menor · @companion.Age @(companion.Age == 1 ? "año" : "años")</span> } else { <span>Acompañante</span> }@if(!string.IsNullOrWhiteSpace(companion.DietaryRestrictions)) { <p>Restricciones: @companion.DietaryRestrictions</p> }</div></li> }
+        </ul>
+        @if(Model.Attending && Model.GuestCount > Model.Companions.Count + 1) { <p class="guest-muted">Confirmó @Model.GuestCount personas. Esta respuesta no incluye todos los nombres.</p> }
+    </section>
+    <section class="guest-response-message"><h3>Mensaje y preferencias</h3>
+        @if(!string.IsNullOrWhiteSpace(Model.Notes)) { <p class="guest-note">@Model.Notes</p> } else { <p class="guest-muted">No dejó un mensaje.</p> }
+        @if(!string.IsNullOrWhiteSpace(Model.SongRequest)) { <h4>Canción que no puede faltar</h4><p>@Model.SongRequest</p> }
+        @if(!string.IsNullOrWhiteSpace(Model.Contact)) { <h4>Contacto</h4><p>@Model.Contact</p> }
+    </section>
+</div>

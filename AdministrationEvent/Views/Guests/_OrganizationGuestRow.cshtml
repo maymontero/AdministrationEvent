@@ -1,0 +1,36 @@
+@model OrganizationGuestRow
+@using System.Linq
+@{
+    var organizationPage = Model.Page;
+    var guest = Model.Guest;
+    var root = "/admin/guests/" + organizationPage.Data.Invitation.Id;
+    var planned = organizationPage.Planned(guest);
+    organizationPage.LatestResponses.TryGetValue(guest.Id, out var response);
+    var currentTable = organizationPage.Data.Tables.FirstOrDefault(x => x.Id == guest.TableId);
+    var rowTags = organizationPage.TagsFor(guest).ToList();
+    var key = organizationPage.Navigation.View + "-" + Model.Scope + "-" + guest.Id;
+}
+<details class="guest-row org-person-row" name="organization-person" id="person-@key">
+    <summary class="guest-row-summary org-person-grid">
+        <span class="guest-row-person"><strong>@guest.Name</strong><small>@guest.InvitedCount @(guest.InvitedCount == 1 ? "persona invitada" : "personas invitadas")@if(rowTags.Any()) { <text> · @string.Join(" · ", rowTags.Select(x => x.Name))</text> }</small></span>
+        <span><span class="guest-state is-@organizationPage.StatusClass(guest)">@organizationPage.Status(guest)</span></span>
+        <span class="guest-row-count"><span class="guest-mobile-label">Previstas </span>@planned</span>
+        <span class="guest-row-table">@(Model.AllowAssignment ? currentTable == null ? "Asignar mesa" : "Cambiar mesa" : currentTable?.Name ?? "Sin mesa")</span>
+        <span class="guest-row-chevron" aria-hidden="true">⌄</span>
+    </summary>
+    <div class="guest-row-detail org-person-detail">
+        @if(response?.Companions.Any() == true) {
+            <div class="org-party"><strong>Integrantes del grupo</strong><ul><li>@response.Name</li>@foreach(var companion in response.Companions.OrderBy(x => x.Id)) { <li>@companion.Name@if(companion.IsMinor) { <span> · @companion.Age @(companion.Age == 1 ? "año" : "años")</span> }</li> }</ul></div>
+        }
+        @if(Model.AllowAssignment) {
+            @if(organizationPage.Data.Tables.Any()) {
+                <form class="org-assignment-form" method="post" action="@root/assign/@guest.Id">@Html.AntiForgeryToken()<partial name="_OrganizationNavigation" model="organizationPage.Navigation" />
+                <div><label for="assign-@key">Mesa para todo el grupo</label><select id="assign-@key" name="tableId" required="@(!guest.TableId.HasValue)"><option value="">@(guest.TableId.HasValue ? "Dejar sin mesa" : "Elegí una mesa")</option>
+                @foreach(var table in organizationPage.Tables) { <option value="@table.Table.Id" selected="@(guest.TableId == table.Table.Id)">@table.Table.Name · @(table.Table.Id == guest.TableId ? "mesa actual" : table.Available + " libres")</option> }</select></div>
+                <button class="button" type="submit">@(guest.TableId.HasValue ? "Guardar cambio" : "Asignar mesa")</button></form>
+                <p class="guest-muted">El grupo se mueve completo. Se prevén @planned @(planned == 1 ? "lugar" : "lugares") según su última respuesta.</p>
+            } else { <p class="guest-muted">Creá una mesa para poder ubicar a este grupo.</p> }
+        }
+        <a class="org-person-link" href="@Url.Action("Index", new { id = organizationPage.Data.Invitation.Id, search = guest.Name })">Ver en invitados y asistencia →</a>
+    </div>
+</details>

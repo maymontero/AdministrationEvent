@@ -191,6 +191,8 @@ class DatabaseChecks
     }
     static void Main(string[] args)
     {
+        CheckGuestDirectory();
+        CheckOrganizationDirectory();
         if (Array.IndexOf(args, "--mysql") >= 0) { CheckMySql(); return; }
         using (var connection = new SqliteConnection("Data Source=:memory:"))
         {
@@ -290,6 +292,107 @@ class DatabaseChecks
         }
         Console.WriteLine("DatabaseChecks: todas las verificaciones pasaron (SQLite; MySQL requiere prueba con servidor real).");
     }
+    static void CheckGuestDirectory()
+    {
+        var model = new GuestAdministration {
+            Guests = Enumerable.Range(1, 47).Select(i => new Application.Guest { Id = i, Name = "Invitado " + i.ToString("D2"), InvitedCount = 3 }).ToList(),
+            Responses = new() {
+                new Application.GuestResponse { Id = 1, GuestId = 1, Name = "Invitado 01", Attending = false, SubmittedAtUtc = new DateTime(2026, 12, 1) },
+                new Application.GuestResponse { Id = 2, GuestId = 1, Name = "Invitado 01", Attending = true, GuestCount = 3, SubmittedAtUtc = new DateTime(2026, 12, 2),
+                    Companions = new() { new Application.GuestResponseCompanion { Name = "Íñigo Núñez" } } },
+                new Application.GuestResponse { Id = 3, GuestId = 2, Name = "Invitado 02", Attending = false, SubmittedAtUtc = new DateTime(2026, 12, 3) },
+                new Application.GuestResponse { Id = 4, Name = "María José", Attending = true, GuestCount = 2, SubmittedAtUtc = new DateTime(2026, 12, 4) }
+            }
+        };
+        model.Guests[45].IsArchived = true; model.Guests[46].IsWaitlisted = true;
+        Check(model.TotalCount == 45 && model.PageCount == 3 && model.PageGuests.Count() == 20, "Directorio: lista fija compacta y paginada");
+        var first = model.PageGuests.Select(x => x.Id).ToList(); model.PageNumber = 2;
+        Check(!first.Intersect(model.PageGuests.Select(x => x.Id)).Any(), "Directorio: páginas sin invitados repetidos");
+        model.PageNumber = int.MaxValue;
+        Check(model.CurrentPage == 3 && model.PageGuests.Count() == 5, "Directorio: limitar páginas fuera de rango");
+        model.Status = "yes";
+        Check(model.TotalCount == 1 && model.PageGuests.Single().Id == 1 && model.LatestResponses[1].Id == 2, "Directorio: estado definido por última respuesta, sin duplicar historial");
+        model.Status = "no";
+        Check(model.TotalCount == 1 && model.PageGuests.Single().Id == 2, "Directorio: filtrar quienes no asisten");
+        model.Status = "pending"; Check(model.TotalCount == 43, "Directorio: pendientes solo de lista fija");
+        model.Status = "archived"; Check(model.TotalCount == 1 && model.PageGuests.Single().Id == 46, "Directorio: recuperar vista de archivados");
+        model.Status = "waitlist"; Check(model.TotalCount == 1 && model.PageGuests.Single().Id == 47, "Directorio: vista de espera separada");
+        model.Status = "active"; model.Search = "inigo nunez";
+        Check(model.TotalCount == 1 && model.PageGuests.Single().Id == 1, "Directorio: buscar acompañante sin depender de tildes");
+        model.Search = ""; model.Tables.Add(new Application.SeatingTable { Id = 1, Name = "Mesa 1" }); model.Guests[0].TableId = 1;
+        model.Table = 0; Check(model.TotalCount == 44, "Directorio: filtrar sin mesa");
+        model.Table = 1; Check(model.PageGuests.Single().Id == 1, "Directorio: filtrar mesa asignada");
+        model.Table = null; model.Tag = 7; model.TagAssignments.Add(new Application.GuestTagAssignment { GuestId = 2, TagId = 7 });
+        Check(model.TotalCount == 1 && model.PageGuests.Single().Id == 2, "Directorio: filtrar etiquetas");
+        model.Tag = null; model.View = "responses"; model.Search = "maria jose";
+        Check(model.TotalCount == 1 && model.PageResponses.Single().Id == 4, "Directorio: buscar respuestas preservando nombres originales");
+        model.Search = ""; model.ResponseStatus = "unlinked";
+        Check(model.TotalCount == 1 && model.PageResponses.Single().Id == 4, "Directorio: respuestas por asociar");
+        model.ResponseStatus = "linked"; Check(model.TotalCount == 3, "Directorio: historial asociado conserva todos los envíos");
+        model.ResponseStatus = "all"; model.PageNumber = -1;
+        Check(model.CurrentPage == 1 && model.PageResponses.First().Id == 4, "Directorio: respuestas más recientes primero");
+    }
+
+    static void CheckOrganizationDirectory()
+    {
+        var data = new GuestAdministration {
+            Tables = new() {
+                new Application.SeatingTable { Id = 1, Name = "Mesa familia", Capacity = 5 },
+                new Application.SeatingTable { Id = 2, Name = "Mesa amigos", Capacity = 4 },
+                new Application.SeatingTable { Id = 3, Name = "Mesa completa", Capacity = 1 },
+                new Application.SeatingTable { Id = 4, Name = "Mesa vacía", Capacity = 8 }
+            },
+            Guests = new() {
+                new Application.Guest { Id = 1, Name = "Ana Pérez", InvitedCount = 3, TableId = 1 },
+                new Application.Guest { Id = 2, Name = "Bruno", InvitedCount = 2, TableId = 1 },
+                new Application.Guest { Id = 3, Name = "Celia", InvitedCount = 2, TableId = 2 },
+                new Application.Guest { Id = 4, Name = "Diego", InvitedCount = 3 },
+                new Application.Guest { Id = 5, Name = "Élena", InvitedCount = 2 },
+                new Application.Guest { Id = 6, Name = "Archivada", InvitedCount = 8, TableId = 1, IsArchived = true },
+                new Application.Guest { Id = 7, Name = "Espera", InvitedCount = 6, TableId = 2, IsWaitlisted = true },
+                new Application.Guest { Id = 8, Name = "Francisco", InvitedCount = 1, TableId = 3 }
+            },
+            Tags = new() { new Application.GuestTag { Id = 1, Name = "Familia" }, new Application.GuestTag { Id = 2, Name = "Amigos" } },
+            TagAssignments = new() {
+                new Application.GuestTagAssignment { GuestId = 1, TagId = 1 }, new Application.GuestTagAssignment { GuestId = 4, TagId = 1 },
+                new Application.GuestTagAssignment { GuestId = 6, TagId = 1 }, new Application.GuestTagAssignment { GuestId = 2, TagId = 2 },
+                new Application.GuestTagAssignment { GuestId = 5, TagId = 2 }
+            },
+            Responses = new() {
+                new Application.GuestResponse { Id = 1, GuestId = 1, Attending = false, SubmittedAtUtc = new DateTime(2026, 12, 1) },
+                new Application.GuestResponse { Id = 2, GuestId = 1, Attending = true, GuestCount = 4, SubmittedAtUtc = new DateTime(2026, 12, 2), Companions = new() { new Application.GuestResponseCompanion { Name = "Íñigo Núñez" } } },
+                new Application.GuestResponse { Id = 3, GuestId = 3, Attending = false },
+                new Application.GuestResponse { Id = 4, GuestId = 4, Attending = true, GuestCount = 2 }
+            }
+        };
+        var model = new GuestOrganizationPage(data);
+        var table = model.Tables.Single(x => x.Table.Id == 1);
+        Check(table.Planned == 6 && table.Confirmed == 4 && table.Available == 0 && table.Excess == 1, "Organización: ocupación según última respuesta más grupos pendientes, sin archivados");
+        Check(model.Tables.Single(x => x.Table.Id == 2).Planned == 0, "Organización: ausencias y espera no ocupan lugares");
+        Check(model.UnseatedGuests.Count == 2 && model.UnseatedGuests.Sum(model.Planned) == 4 && model.UnseatedGuests.Sum(model.Confirmed) == 2, "Organización: sin mesa distingue previstas y confirmadas");
+        model.Navigation.Filter = "excess"; Check(model.PageTables.Single().Table.Id == 1, "Organización: filtrar capacidad excedida");
+        model.Navigation.Filter = "full"; Check(model.PageTables.Single().Table.Id == 3, "Organización: filtrar mesas completas");
+        model.Navigation.Filter = "available"; Check(model.TotalCount == 2, "Organización: libres no incluye mesas con exceso");
+        model.Navigation.Filter = "empty"; Check(model.TotalCount == 2, "Organización: mesas sin ocupación");
+        model.Navigation.Filter = "all"; model.Navigation.Search = "inigo nunez";
+        Check(model.PageTables.Single().Table.Id == 1, "Organización: buscar mesa por acompañante sin depender de tildes");
+        model.Navigation.Search = ""; model.Navigation.Tag = 2;
+        Check(model.PageTables.Single().Table.Id == 1, "Organización: filtrar mesas por etiqueta del grupo");
+        model.Navigation.View = "unseated"; model.Navigation.Tag = null; model.Navigation.Filter = "confirmed";
+        Check(model.PageUnseated.Single().Id == 4, "Organización: sin mesa solo confirmados");
+        model.Navigation.Filter = "pending"; Check(model.PageUnseated.Single().Id == 5, "Organización: sin mesa solo pendientes");
+        model.Navigation.Search = "elena"; Check(model.TotalCount == 1 && model.PageUnseated.Single().Name == "Élena", "Organización: búsqueda conserva tildes originales");
+        model.Navigation.View = "tags"; model.Navigation.Search = "familia";
+        var tag = model.PageTags.Single();
+        Check(tag.Guests.Count == 2 && tag.Planned == 6 && tag.Confirmed == 6, "Organización: etiquetas cuentan cada grupo fijo una vez");
+        model.Navigation.Search = "inigo"; Check(model.PageTags.Single().Tag.Id == 1, "Organización: buscar etiquetas por acompañante");
+        data.Tables.AddRange(Enumerable.Range(5, 25).Select(i => new Application.SeatingTable { Id = i, Name = "Mesa " + i, Capacity = 8 }));
+        model = new GuestOrganizationPage(data) { Navigation = new OrganizationNavigation { Page = 999 } };
+        Check(model.TotalCount == 29 && model.PageCount == 2 && model.CurrentPage == 2 && model.PageTables.Count() == 9, "Organización: paginación de mesas y límite de página");
+        var first = new GuestOrganizationPage(data).PageTables.Select(x => x.Table.Id).ToList();
+        Check(!first.Intersect(model.PageTables.Select(x => x.Table.Id)).Any(), "Organización: páginas sin mesas repetidas");
+    }
+
     static void CheckRsvp(InvitationDbContext db, InvitationStore store, InvitationConfiguration invitation)
     {
         var http = new DefaultHttpContext();
@@ -456,6 +559,14 @@ class DatabaseChecks
         Check(controller.Save(invitation.Id, editor) is RedirectToActionResult, "Reeditar sin duplicar etiquetas");
         controller.SaveTable(invitation.Id, table.Id, "Mesa familia", 1);
         Check(table.Capacity == 1, "Capacidad editable incluso con exceso para revisar");
+        var navigation = new OrganizationNavigation { View = "unseated", Search = "Grupo", Filter = "confirmed", Tag = tag.Id, Page = 2 };
+        var assigned = (RedirectToActionResult)controller.AssignTable(invitation.Id, guest.Id, table.Id, navigation);
+        Check((string)assigned.RouteValues["view"] == "unseated" && (string)assigned.RouteValues["search"] == "Grupo" &&
+            (string)assigned.RouteValues["filter"] == "confirmed" && (int)assigned.RouteValues["page"] == 2 && (long?)assigned.RouteValues["tag"] == tag.Id,
+            "Organización: asignar conserva pestaña, búsqueda, filtros y página");
+        var organization = (GuestOrganizationPage)((ViewResult)controller.Organization(invitation.Id, view: "unseated", search: "Grupo", page: 2)).Model;
+        Check(organization.Navigation.View == "unseated" && organization.Navigation.Search == "Grupo" && organization.Tables.Single(x => x.Table.Id == table.Id).Excess == 1,
+            "Organización: vista paginada muestra excesos de capacidad");
         var other = new InvitationConfiguration { Slug = "organizacion-" + Guid.NewGuid().ToString("N") }; Check(store.Save(other) == null, "Crear otra invitación");
         Check(controller.AssignTable(other.Id, guest.Id, table.Id) is NotFoundResult, "No asignar invitados de otra invitación");
         Check(controller.RemoveTag(other.Id, tag.Id) is NotFoundResult && controller.RemoveTable(other.Id, table.Id) is NotFoundResult, "No eliminar etiquetas ni mesas ajenas");
