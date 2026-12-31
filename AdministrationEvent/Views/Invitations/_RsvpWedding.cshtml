@@ -1,0 +1,59 @@
+@model InvitationConfiguration
+@{
+    var preview = ViewData["Preview"] != null;
+    var form = ViewData["RsvpForm"] as RsvpForm ?? new RsvpForm { UseCompanionDetails = true };
+    var saved = ViewData["SavedRsvp"] as Application.GuestResponse;
+    var showSummary = saved != null && ViewData["RsvpEditMode"] is not true && ViewData.ModelState.IsValid;
+    var publicPath = ViewData["PublicPath"] as string ?? "/" + Model.Slug;
+    var dietaryChoice = form.HasDietaryRestrictions;
+    if (!dietaryChoice.HasValue && !string.IsNullOrWhiteSpace(form.DietaryRestrictions)) { dietaryChoice = true; }
+    var initialCount = 1 + (form.HasCompanions ? form.Companions.Count : 0);
+    var success = TempData["RsvpSuccess"] as string;
+}
+<section class="rsvp-section" id="asistencia">
+<div class="rsvp-intro"><h2>@(showSummary ? "¡Listo!" : ViewData["RsvpHeading"] as string ?? "Contamos contigo")</h2>
+@if(!showSummary) {
+    <p>@(ViewData["RsvpIntro"] as string ?? "Dejanos tu respuesta\npara preparar cada detalle.")</p>
+}
+</div>
+@if(showSummary) {
+    <div class="rsvp-confirmation" role="status">
+    <p>@(saved.Attending ? $"Confirmaste para {saved.GuestCount} {(saved.GuestCount == 1 ? "persona" : "personas")}:" : "Recibimos que no podrás acompañarnos. Gracias por avisarnos.")</p>
+    <ul class="rsvp-confirmation-list">
+        <li><div><strong>@saved.Name</strong>@if(!string.IsNullOrWhiteSpace(saved.DietaryRestrictions)) { <small>Restricciones: @saved.DietaryRestrictions</small> }</div></li>
+        @foreach(var companion in saved.Companions.OrderBy(x => x.Id)) {
+            <li><div><strong>@companion.Name</strong>@if(!string.IsNullOrWhiteSpace(companion.DietaryRestrictions)) { <small>Restricciones: @companion.DietaryRestrictions</small> }</div>@if(companion.IsMinor) { <span>@companion.Age @(companion.Age == 1 ? "año" : "años")</span> }</li>
+        }
+    </ul>
+    <a class="rsvp-edit-response" href="@(publicPath + "?editar=1#asistencia")">Cambiar mi respuesta</a>
+    </div>
+} else {
+@if(success != null) { <p class="rsvp-success" role="status">@success</p> }
+<form class="rsvp-form" method="post" action="@(preview ? "/admin/preview/" + Model.Id : publicPath)/asistencia" data-companion-form>
+@Html.AntiForgeryToken()
+<input type="hidden" name="UseCompanionDetails" value="true" />
+@if(!ViewData.ModelState.IsValid) { <div asp-validation-summary="All" class="errors" role="alert"></div> }
+<div class="form-field"><label for="guest-name">Nombre y apellido de quien responde</label><input id="guest-name" name="Name" value="@form.Name" required maxlength="120" autocomplete="name" /></div>
+<div class="form-field"><label for="guest-attending">¿Nos acompañás?</label><select id="guest-attending" name="Attending" required><option value="">Elegí tu respuesta</option><option value="true" selected="@(form.Attending == true)">Sí, voy a estar</option><option value="false" selected="@(form.Attending == false)">No podré asistir</option></select></div>
+<div class="form-field"><label for="guest-dietary-choice">¿Tenés alguna restricción alimentaria?</label><select id="guest-dietary-choice" name="HasDietaryRestrictions" data-dietary-choice aria-controls="guest-dietary-details" required><option value="" selected="@(!dietaryChoice.HasValue)">Elegí tu respuesta</option><option value="false" selected="@(dietaryChoice == false)">No</option><option value="true" selected="@(dietaryChoice == true)">Sí</option></select></div>
+<div class="form-field full" id="guest-dietary-details" data-dietary-details><label for="guest-dietary">Contanos cuáles</label><textarea id="guest-dietary" name="DietaryRestrictions" rows="2" maxlength="500" required="@(dietaryChoice == true)" placeholder="Alergias, celiaquía, alimentación vegetariana u otras necesidades">@form.DietaryRestrictions</textarea></div>
+<div data-companion-section>
+    <fieldset class="companion-choice"><legend>¿Venís con alguien?</legend><div class="companion-options"><label><input type="radio" name="HasCompanions" value="false" checked="@(!form.HasCompanions)" />No</label><label><input type="radio" name="HasCompanions" value="true" checked="@form.HasCompanions" />Sí</label></div></fieldset>
+    <div data-companion-details>
+    <p class="companion-help">Agregá a cada persona incluida en tu invitación. Si vienen niños, indicá su edad.</p>
+    <div class="companion-list" data-companion-list>
+        @for(var i = 0; i < form.Companions.Count; i++) {
+            <partial name="_RsvpCompanion" model="form.Companions[i]" view-data='@(new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["CompanionIndex"] = i })' />
+        }
+    </div>
+    <button class="companion-add" type="button" data-add-companion>+ Agregar otra persona</button>
+    </div>
+    <p class="companion-total" role="status" aria-live="polite" aria-atomic="true" data-companion-total>@initialCount @(initialCount == 1 ? "persona en total" : "personas en total"), incluyéndote.</p>
+</div>
+<template data-companion-template><partial name="_RsvpCompanion" model="@(new RsvpCompanionForm())" view-data='@(new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["CompanionIndex"] = -1 })' /></template>
+<div class="form-field full"><label for="guest-notes">Un mensaje para nosotros <span>(opcional)</span></label><textarea id="guest-notes" name="Notes" rows="3" maxlength="500" placeholder="Nos va a encantar leerte">@form.Notes</textarea></div>
+<div class="form-field full"><label for="guest-song">¿Qué canción no puede faltar? <span>(opcional)</span></label><input id="guest-song" name="SongRequest" value="@form.SongRequest" maxlength="200" /></div>
+<div class="form-field full"><button class="button" type="submit" data-companion-submit>@(form.Attending == true ? $"Confirmar para {initialCount} {(initialCount == 1 ? "persona" : "personas")}" : "Enviar mi respuesta")</button><small>Tu respuesta solo será visible para nosotros</small></div>
+</form>
+}
+</section>

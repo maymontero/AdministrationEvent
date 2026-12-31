@@ -14,6 +14,7 @@ public class InvitationDbContext : DbContext
     public DbSet<AdminUser> AdminUsers => Set<AdminUser>();
 
     public DbSet<GuestResponse> GuestResponses => Set<GuestResponse>();
+    public DbSet<GuestResponseCompanion> GuestResponseCompanions => Set<GuestResponseCompanion>();
     public DbSet<GuestTag> GuestTags => Set<GuestTag>();
     public DbSet<VisualDesign> VisualDesigns => Set<VisualDesign>();
 
@@ -112,6 +113,13 @@ public class InvitationDbContext : DbContext
             entity.HasIndex(x => new { x.InvitationId, x.SubmittedAtUtc });
             entity.HasOne<Invitation>().WithMany().HasForeignKey(x => x.InvitationId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<Guest>().WithMany().HasForeignKey(x => x.GuestId).OnDelete(DeleteBehavior.SetNull);
+        });
+        modelBuilder.Entity<GuestResponseCompanion>(entity => {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.DietaryRestrictions).HasMaxLength(500);
+            entity.HasOne<GuestResponse>().WithMany(x => x.Companions)
+                .HasForeignKey(x => x.GuestResponseId).OnDelete(DeleteBehavior.Cascade);
         });
         ConfigureEvent(modelBuilder);
         ConfigureTheme(modelBuilder);

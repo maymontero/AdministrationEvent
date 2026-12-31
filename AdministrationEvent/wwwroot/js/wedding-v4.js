@@ -65,14 +65,89 @@
   const dietaryDetails = document.querySelector('[data-dietary-details]');
   if (dietaryChoice && dietaryDetails) {
     const field = dietaryDetails.querySelector('[name="DietaryRestrictions"]');
+    const attending = dietaryChoice.closest('form').querySelector('[name="Attending"]');
+    const question = dietaryChoice.closest('.form-field');
     const updateDietaryDetails = () => {
-      const hasRestrictions = dietaryChoice.value === 'true';
+      const isAttending = attending?.value !== 'false';
+      question.hidden = !isAttending;
+      dietaryChoice.disabled = !isAttending;
+      dietaryChoice.required = isAttending;
+      const hasRestrictions = isAttending && dietaryChoice.value === 'true';
       dietaryDetails.hidden = !hasRestrictions;
       field.disabled = !hasRestrictions;
       field.required = hasRestrictions;
     };
     dietaryChoice.addEventListener('change', updateDietaryDetails);
+    attending?.addEventListener('change', updateDietaryDetails);
     updateDietaryDetails();
+  }
+
+  const companionForm = document.querySelector('[data-companion-form]');
+  if (companionForm) {
+    const attending = companionForm.querySelector('[name="Attending"]');
+    const section = companionForm.querySelector('[data-companion-section]');
+    const choices = Array.from(companionForm.querySelectorAll('[name="HasCompanions"]'));
+    const details = companionForm.querySelector('[data-companion-details]');
+    const list = companionForm.querySelector('[data-companion-list]');
+    const template = companionForm.querySelector('[data-companion-template]');
+    const add = companionForm.querySelector('[data-add-companion]');
+    const total = companionForm.querySelector('[data-companion-total]');
+    const submit = companionForm.querySelector('[data-companion-submit]');
+    const suffixes = { Name: 'name', IsMinor: 'minor', Age: 'age', DietaryRestrictions: 'dietary' };
+    const cards = () => Array.from(list.querySelectorAll('[data-companion-card]'));
+    const hasCompanions = () => choices.some(choice => choice.checked && choice.value === 'true');
+    const appendCard = () => list.append(template.content.cloneNode(true));
+
+    const updateCompanions = () => {
+      const isAttending = attending.value !== 'false';
+      const showDetails = isAttending && hasCompanions();
+      section.hidden = !isAttending;
+      choices.forEach(choice => { choice.disabled = !isAttending; });
+      details.hidden = !showDetails;
+      const people = cards();
+      people.forEach((card, index) => {
+        card.querySelector('[data-companion-title]').textContent = `Acompañante ${index + 1}`;
+        card.querySelector('[data-remove-companion]').setAttribute('aria-label', `Quitar acompañante ${index + 1}`);
+        const isMinor = card.querySelector('[data-companion-field="IsMinor"]').checked;
+        card.querySelector('[data-companion-age]').hidden = !isMinor;
+        card.querySelectorAll('[data-companion-field]').forEach(field => {
+          const property = field.dataset.companionField;
+          field.name = `Companions[${index}].${property}`;
+          field.id = `companion-${index}-${suffixes[property]}`;
+          field.disabled = !showDetails || (property === 'Age' && !isMinor);
+          field.required = showDetails && (property === 'Name' || (property === 'Age' && isMinor));
+        });
+        card.querySelectorAll('[data-companion-label]').forEach(label => {
+          label.htmlFor = `companion-${index}-${suffixes[label.dataset.companionLabel]}`;
+        });
+      });
+      add.disabled = !showDetails || people.length >= 9;
+      add.textContent = people.length >= 9 ? 'Máximo de 10 personas en total' : '+ Agregar otra persona';
+      const count = showDetails ? people.length + 1 : 1;
+      total.textContent = `${count} ${count === 1 ? 'persona en total' : 'personas en total'}, incluyéndote.`;
+      submit.textContent = attending.value === 'true'
+        ? `Confirmar para ${count} ${count === 1 ? 'persona' : 'personas'}` : 'Enviar mi respuesta';
+    };
+
+    companionForm.addEventListener('change', event => {
+      if (event.target.name === 'HasCompanions' && hasCompanions() && cards().length === 0) appendCard();
+      updateCompanions();
+    });
+    add.addEventListener('click', () => {
+      if (cards().length >= 9) return;
+      appendCard(); updateCompanions();
+      cards().at(-1).querySelector('[data-companion-field="Name"]').focus();
+    });
+    list.addEventListener('click', event => {
+      const remove = event.target.closest('[data-remove-companion]');
+      if (!remove) return;
+      remove.closest('[data-companion-card]').remove();
+      if (cards().length === 0) choices.find(choice => choice.value === 'false').checked = true;
+      updateCompanions();
+      if (hasCompanions()) add.focus(); else choices.find(choice => choice.value === 'false').focus();
+    });
+    if (hasCompanions() && cards().length === 0) appendCard();
+    updateCompanions();
   }
 
 })();

@@ -291,6 +291,37 @@ namespace AdministrationEvent.Migrations
                     b.ToTable("GuestResponses");
                 });
 
+            modelBuilder.Entity("Application.GuestResponseCompanion", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("Age")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DietaryRestrictions")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<long>("GuestResponseId")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("IsMinor")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GuestResponseId");
+
+                    b.ToTable("GuestResponseCompanions");
+                });
+
             modelBuilder.Entity("Application.GuestTag", b =>
                 {
                     b.Property<long>("Id")
@@ -790,6 +821,15 @@ namespace AdministrationEvent.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Application.GuestResponseCompanion", b =>
+                {
+                    b.HasOne("Application.GuestResponse", null)
+                        .WithMany("Companions")
+                        .HasForeignKey("GuestResponseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Application.GuestTag", b =>
                 {
                     b.HasOne("Application.Invitation", null)
@@ -903,6 +943,11 @@ namespace AdministrationEvent.Migrations
             modelBuilder.Entity("Application.Event", b =>
                 {
                     b.Navigation("Children");
+                });
+
+            modelBuilder.Entity("Application.GuestResponse", b =>
+                {
+                    b.Navigation("Companions");
                 });
 
             modelBuilder.Entity("Application.Invitation", b =>

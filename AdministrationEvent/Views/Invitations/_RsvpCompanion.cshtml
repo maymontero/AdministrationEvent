@@ -1,0 +1,14 @@
+@model RsvpCompanionForm
+@{
+    var number = ViewData["CompanionIndex"] is int value ? value : 0;
+    var index = number < 0 ? "__index__" : number.ToString();
+    var label = number < 0 ? "__number__" : (number + 1).ToString();
+    var prefix = "Companions[" + index + "]";
+}
+<div class="companion-card" data-companion-card>
+    <div class="companion-heading"><h3 data-companion-title>Acompañante @label</h3><button type="button" class="companion-remove" data-remove-companion aria-label="Quitar acompañante @label">Quitar</button></div>
+    <div class="form-field"><label for="companion-@(index)-name" data-companion-label="Name">Nombre y apellido</label><input id="companion-@(index)-name" name="@(prefix + ".Name")" value="@Model.Name" maxlength="120" required data-companion-field="Name" autocomplete="off" /></div>
+    <div class="form-field"><label class="companion-check" for="companion-@(index)-minor" data-companion-label="IsMinor"><input id="companion-@(index)-minor" name="@(prefix + ".IsMinor")" type="checkbox" value="true" checked="@Model.IsMinor" data-companion-field="IsMinor" />Es menor de edad</label></div>
+    <div class="form-field companion-age" data-companion-age><label for="companion-@(index)-age" data-companion-label="Age">Edad</label><div class="companion-age-input"><input id="companion-@(index)-age" name="@(prefix + ".Age")" type="number" inputmode="numeric" min="0" max="17" step="1" value="@Model.Age" required="@Model.IsMinor" data-companion-field="Age" /><span>años</span></div></div>
+    <div class="form-field"><label for="companion-@(index)-dietary" data-companion-label="DietaryRestrictions">Restricción alimentaria <span>(opcional)</span></label><textarea id="companion-@(index)-dietary" name="@(prefix + ".DietaryRestrictions")" rows="2" maxlength="500" data-companion-field="DietaryRestrictions">@Model.DietaryRestrictions</textarea></div>
+</div>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 namespace Application
 {
     public class GuestResponse
@@ -14,5 +15,6 @@ namespace Application
         public string SongRequest { get; set; } = "";
         public string Notes { get; set; } = "";
         public DateTime SubmittedAtUtc { get; set; }
+        public List<GuestResponseCompanion> Companions { get; set; } = new();
     }
 }

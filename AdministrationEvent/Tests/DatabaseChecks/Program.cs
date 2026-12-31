@@ -266,6 +266,7 @@ class DatabaseChecks
                 CheckPermissions(db, store, restored);
                 CheckRsvp(db, store, restored);
                 CheckGuests(db, store, restored);
+                CheckRsvpCompanions(db, store);
                 CheckOrganization(db, store, restored);
                 CheckSeatingPlan(db, store, restored);
                 CheckVisualDesign(db, store, restored);
@@ -310,6 +311,7 @@ class DatabaseChecks
         Check(controller.PreviewResponse(invitation.Id, new RsvpForm { Name = "Elección pendiente", Attending = true, GuestCount = 1 }) is ViewResult && controller.ModelState.ContainsKey(nameof(RsvpForm.HasDietaryRestrictions)) && db.GuestResponses.Count() == initial + 2, "Formulario V4: elegir Sí o No antes de enviar");
         controller.ModelState.Clear();
         Check(controller.PreviewResponse(invitation.Id, new RsvpForm { Name = "Sin restricciones", Attending = true, GuestCount = 1, HasDietaryRestrictions = false }) is RedirectResult, "Formulario V4: No no requiere detalles");
+        Check(controller.PreviewResponse(invitation.Id, new RsvpForm { Name = "No asiste", Attending = false }) is RedirectResult, "Formulario V4: ausencia no requiere responder restricciones alimentarias");
         invitation.Theme.Layout = previousLayout; Check(store.Save(invitation) == null, "Restaurar diseño de prueba");
         invitation.IsPublished = false; Check(store.Save(invitation) == null, "Preparar borrador");
         Check(controller.Respond(invitation.Slug, new RsvpForm { Name = "No debe guardarse", Attending = true }) is NotFoundResult, "Borrador no admite respuestas públicas");
@@ -317,6 +319,73 @@ class DatabaseChecks
         Check(controller.Respond(invitation.Slug, new RsvpForm { Name = "No debe guardarse", Attending = true }) is NotFoundResult, "Formulario desactivado no admite respuestas");
         invitation.RsvpEnabled = true; Check(store.Save(invitation) == null, "Restaurar configuración de prueba");
     }
+    static void CheckRsvpCompanions(InvitationDbContext db, InvitationStore store)
+    {
+        var invitation = WeddingInvitationV4.Create();
+        invitation.Slug = "acompanantes-" + Guid.NewGuid().ToString("N"); invitation.IsPublished = true;
+        Check(store.Save(invitation) == null, "Acompañantes: preparar invitación independiente");
+        var entityId = db.Invitations.Single(x => x.PublicId == invitation.Id).Id;
+        var guest = new Application.Guest { InvitationId = entityId, Name = "Ana Pérez", InvitedCount = 3 };
+        db.Guests.Add(guest); db.SaveChanges();
+        var protection = new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider();
+        InvitationsController Controller(string cookie = null, string query = "") {
+            var http = new DefaultHttpContext(); http.Request.Scheme = "https"; http.Request.QueryString = new QueryString(query);
+            http.User = Principal(db.AdminUsers.First(x => x.IsOwner).Id);
+            if (cookie != null) http.Request.Headers.Cookie = cookie;
+            return new InvitationsController(store, db, protection) {
+                ControllerContext = new ControllerContext { HttpContext = http }, TempData = new TempDataDictionary(http, new MemoryTempDataProvider())
+            };
+        }
+        RsvpForm Group() => new RsvpForm {
+            Name = " ana perez ", Attending = true, GuestCount = 9, HasDietaryRestrictions = false,
+            UseCompanionDetails = true, HasCompanions = true, Notes = "Un mensaje", SongRequest = "Una canción",
+            Companions = new() {
+                new RsvpCompanionForm { Name = " Juan Pérez ", Age = 40, DietaryRestrictions = " Sin gluten " },
+                new RsvpCompanionForm { Name = "Mili Pérez", IsMinor = true, Age = 4 }
+            }
+        };
+        var controller = Controller();
+        Check(controller.Respond(invitation.Slug, Group()) is RedirectResult, "Acompañantes: confirmar grupo");
+        var response = db.GuestResponses.Include(x => x.Companions).Single(x => x.InvitationId == entityId);
+        var responseId = response.Id;
+        Check(response.GuestCount == 3 && response.GuestId == guest.Id && response.Companions.Count == 2, "Acompañantes: total calculado por servidor y asociación automática al titular");
+        Check(response.Companions.Any(x => x.Name == "Juan Pérez" && !x.IsMinor && x.Age == null && x.DietaryRestrictions == "Sin gluten") && response.Companions.Any(x => x.Name == "Mili Pérez" && x.IsMinor && x.Age == 4), "Acompañantes: nombres, edad y restricciones guardados por persona");
+        var cookie = controller.Response.Headers.SetCookie.Single().Split(';')[0];
+        Check(controller.Response.Headers.SetCookie.Single().Contains("httponly", StringComparison.OrdinalIgnoreCase), "Acompañantes: edición protegida por cookie HttpOnly");
+        db.ChangeTracker.Clear();
+        var show = Controller(cookie); Check(show.Show(invitation.Slug) is ViewResult && show.ViewData["SavedRsvp"] is Application.GuestResponse saved && saved.Id == responseId && saved.Companions.Count == 2, "Acompañantes: resumen después de confirmar");
+        var edit = Controller(cookie, "?editar=1"); edit.Show(invitation.Slug);
+        Check(edit.ViewData["RsvpEditMode"] is true && edit.ViewData["RsvpForm"] is RsvpForm restored && restored.Companions.Count == 2 && restored.Companions[1].Age == 4, "Acompañantes: recuperar datos para cambiar respuesta");
+        var invalid = Group(); invalid.Companions[0].Name = " ";
+        var invalidController = Controller(cookie);
+        Check(invalidController.Respond(invitation.Slug, invalid) is ViewResult && invalidController.ModelState.ContainsKey("Companions[0].Name"), "Acompañantes: exigir nombre por persona");
+        invalid = Group(); invalid.Companions[1].Age = null; invalidController = Controller(cookie);
+        Check(invalidController.Respond(invitation.Slug, invalid) is ViewResult && invalidController.ModelState.ContainsKey("Companions[1].Age"), "Acompañantes: exigir edad de menores");
+        invalid = Group(); invalid.Companions[1].Age = 18;
+        Check(Controller(cookie).Respond(invitation.Slug, invalid) is ViewResult, "Acompañantes: validar edad menor de 18");
+        invalid = Group(); invalid.Companions = Enumerable.Range(0, 10).Select(i => new RsvpCompanionForm { Name = "Persona " + i }).ToList();
+        Check(Controller(cookie).Respond(invitation.Slug, invalid) is ViewResult, "Acompañantes: límite de diez personas incluido titular");
+        invalid = Group(); invalid.Companions.Clear();
+        Check(Controller(cookie).Respond(invitation.Slug, invalid) is ViewResult, "Acompañantes: Sí requiere agregar una persona");
+        Check(db.GuestResponses.Count(x => x.InvitationId == entityId) == 1 && db.GuestResponseCompanions.Count(x => x.GuestResponseId == responseId) == 2, "Acompañantes: errores conservan la confirmación guardada");
+        var changed = Group(); changed.HasCompanions = false;
+        Check(Controller(cookie).Respond(invitation.Slug, changed) is RedirectResult, "Acompañantes: cambiar a ir sin acompañantes");
+        db.ChangeTracker.Clear(); response = db.GuestResponses.Include(x => x.Companions).Single(x => x.InvitationId == entityId);
+        Check(response.Id == responseId && response.GuestCount == 1 && response.Companions.Count == 0, "Acompañantes: editar sin duplicar ni guardar fichas desactivadas");
+        changed = Group(); changed.Attending = false; changed.HasDietaryRestrictions = null; changed.DietaryRestrictions = "Dato anterior que debe descartarse";
+        Check(Controller(cookie).Respond(invitation.Slug, changed) is RedirectResult, "Acompañantes: cambiar a ausencia");
+        db.ChangeTracker.Clear(); response = db.GuestResponses.Include(x => x.Companions).Single(x => x.InvitationId == entityId);
+        Check(!response.Attending && response.GuestCount == 0 && response.Companions.Count == 0 && response.DietaryRestrictions == "", "Acompañantes: ausencia no suma personas ni conserva restricciones desactivadas");
+        var unowned = Controller(cookie + "invalid"); unowned.Show(invitation.Slug);
+        Check(unowned.ViewData["SavedRsvp"] == null, "Acompañantes: cookie inválida no muestra datos de otra respuesta");
+        var other = WeddingInvitationV4.Create(); other.Slug = "otra-" + Guid.NewGuid().ToString("N"); other.IsPublished = true; store.Save(other);
+        var foreign = Controller(cookie); foreign.Show(other.Slug);
+        Check(foreign.ViewData["SavedRsvp"] == null, "Acompañantes: edición limitada a su invitación");
+        Check(Controller(cookie).Respond(invitation.Slug, Group()) is RedirectResult, "Acompañantes: volver a confirmar el grupo");
+        db.ChangeTracker.Clear(); db.Invitations.Remove(db.Invitations.Single(x => x.PublicId == invitation.Id)); db.Invitations.Remove(db.Invitations.Single(x => x.PublicId == other.Id)); db.SaveChanges();
+        Check(!db.GuestResponseCompanions.Any(x => x.GuestResponseId == responseId), "Acompañantes: borrado en cascada sin huérfanos");
+    }
+
     static void CheckGuests(InvitationDbContext db, InvitationStore store, InvitationConfiguration invitation)
     {
         var http = new DefaultHttpContext();
@@ -432,6 +501,7 @@ class DatabaseChecks
             CheckPermissions(db, store, published);
                 CheckRsvp(db, store, published);
             CheckGuests(db, store, published);
+            CheckRsvpCompanions(db, store);
             CheckOrganization(db, store, published);
             CheckSeatingPlan(db, store, published);
             CheckVisualDesign(db, store, published);

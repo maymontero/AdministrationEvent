@@ -27,7 +27,7 @@ namespace AdministrationEvent.Controllers
                 Tags = db.GuestTags.AsNoTracking().Where(x => x.InvitationId == entityId).OrderBy(x => x.Name).ToList(),
                 Tables = db.SeatingTables.AsNoTracking().Where(x => x.InvitationId == entityId).OrderBy(x => x.Name).ToList(),
                 TagAssignments = db.GuestTagAssignments.AsNoTracking().Where(x => db.Guests.Any(g => g.Id == x.GuestId && g.InvitationId == entityId)).ToList(),
-                Responses = db.GuestResponses.AsNoTracking().Where(x => x.InvitationId == entityId).OrderByDescending(x => x.SubmittedAtUtc).ThenByDescending(x => x.Id).ToList() };
+                Responses = db.GuestResponses.AsNoTracking().Include(x => x.Companions).Where(x => x.InvitationId == entityId).OrderByDescending(x => x.SubmittedAtUtc).ThenByDescending(x => x.Id).ToList() };
         }
         [HttpGet("")]
         public IActionResult Index([FromRoute] Guid id, string search, string status = "active", long? tag = null, long? table = null)

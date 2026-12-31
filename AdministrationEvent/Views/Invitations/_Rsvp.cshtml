@@ -8,6 +8,9 @@
         hasDietaryRestrictions = true;
     }
 }
+@if(weddingV4) {
+    <partial name="_RsvpWedding" model="Model" />
+} else {
 <section class="rsvp-section" id="asistencia">
 <div class="rsvp-intro"><h2>@(ViewData["RsvpHeading"] as string ?? "Contamos con vos")</h2>@if(ViewData["RsvpIntro"] is string intro) { <p>@intro</p> } else { <p>Nos encantará compartir este día con vos.<br />Dejanos tu respuesta para preparar cada detalle.</p> }</div>
 @if(TempData["RsvpSuccess"] != null) { <p class="rsvp-success" role="status">@TempData["RsvpSuccess"]</p> }
@@ -37,3 +40,4 @@
 }
 <div class="form-field full"><button class="button" type="submit">Enviar mi respuesta <span aria-hidden="true">→</span></button><small>@(weddingV4 ? "Tu respuesta solo será visible para nosotros" : "Tu respuesta solo será visible para quienes organizan el evento.")</small></div>
 </form></section>
+}

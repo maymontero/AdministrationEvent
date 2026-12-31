@@ -1,0 +1,10 @@
+@model System.Collections.Generic.IEnumerable<Application.GuestResponseCompanion>
+@using System.Linq
+@if(Model.Any()) {
+    <div class="guest-note"><strong>Acompañantes</strong><ul>
+    @foreach(var companion in Model.OrderBy(x => x.Id)) {
+        <li><strong>@companion.Name</strong>@if(companion.IsMinor) { <text> · @companion.Age @(companion.Age == 1 ? "año" : "años")</text> }
+        @if(!string.IsNullOrWhiteSpace(companion.DietaryRestrictions)) { <div>Restricciones: @companion.DietaryRestrictions</div> }</li>
+    }
+    </ul></div>
+}

@@ -66,6 +66,7 @@
 @if(!string.IsNullOrEmpty(guest.Contact)) { <p>@guest.Contact</p> }
 @if(!string.IsNullOrEmpty(guest.Notes)) { <p class="guest-note">@guest.Notes</p> }
 @if(response != null) { <p><small>Última respuesta: @TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(response.SubmittedAtUtc, DateTimeKind.Utc), zone).ToString("dd/MM/yyyy HH:mm")</small></p>
+<partial name="_ResponseCompanions" model="response.Companions" />
 @if(response.GuestCount > guest.InvitedCount) { <p class="errors">Revisar: confirmó más personas que las invitadas.</p> } }
 <div class="actions"><a href="/admin/guests/@Model.Invitation.Id/edit/@guest.Id">Editar</a>
 <form method="post" action="/admin/guests/@Model.Invitation.Id/archive/@guest.Id">@Html.AntiForgeryToken()<input type="hidden" name="restore" value="@guest.IsArchived.ToString().ToLowerInvariant()" /><button class="quiet" type="submit">@(guest.IsArchived ? "Recuperar" : "Quitar de la lista")</button></form></div>
@@ -86,6 +87,7 @@
 @if(!Model.Responses.Any()) { <div class="panel">Todavía no hay respuestas. Las pruebas de la vista previa no se guardan.</div> }
 @foreach(var response in Model.Responses.OrderBy(x => x.GuestId.HasValue)) {
 <article class="panel guest-entry"><div class="guest-entry-heading"><h2>@response.Name</h2><span class="guest-badge">@(response.Attending ? "Asiste" : "No asiste") · @response.GuestCount personas</span></div>
+<partial name="_ResponseCompanions" model="response.Companions" />
 @if(!string.IsNullOrWhiteSpace(response.DietaryRestrictions)) { <p class="guest-note"><strong>Restricciones alimentarias:</strong> @response.DietaryRestrictions</p> }
 @if(!string.IsNullOrWhiteSpace(response.SongRequest)) { <p class="guest-note"><strong>Canción sugerida:</strong> @response.SongRequest</p> }
 <p>@response.Contact</p><p class="guest-note">@response.Notes</p><small>@TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(response.SubmittedAtUtc, DateTimeKind.Utc), zone).ToString("dd/MM/yyyy HH:mm") · Respuesta #@response.Id</small>

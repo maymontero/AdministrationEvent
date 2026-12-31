@@ -25,6 +25,7 @@ namespace AdministrationEvent
         public void ConfigureServices(IServiceCollection services)
         {
             services.AddControllersWithViews();
+            services.AddDataProtection();
             var connection = Configuration.GetConnectionString("Invitations");
             if (string.IsNullOrWhiteSpace(connection))
                 throw new InvalidOperationException("Configurá ConnectionStrings:Invitations con la conexión a MySQL. Consultá README.md.");
